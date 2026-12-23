@@ -4,3 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+proc-macro2 = "1.0"
+syn = { version = "3.0", features = ["parsing", "derive", "proc-macro", "clone-impls", "printing", "extra-traits"], default-featurs = false }
+prettyplease = "0.3"
+thiserror = "2.0"
+derive-syn-parse = "0.2"
+quote = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+json5 = "1.0"
