@@ -1,11 +1,20 @@
 use std::{fmt::Display, iter::Peekable};
 
-use proc_macro2::{Delimiter, TokenTree};
-use serde::{Deserializer, de::{EnumAccess, Error, MapAccess, SeqAccess, Visitor}};
+use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
+use serde::{Deserialize, Deserializer, de::{EnumAccess, MapAccess, SeqAccess, Visitor}};
 use syn::Lit;
 use thiserror::Error;
 
 pub struct DeserializableTokenStream(Peekable<std::vec::IntoIter<proc_macro2::TokenTree>>);
+
+pub fn from_tokens<'de, T: Deserialize<'de>>(tokens: impl Into<DeserializableTokenStream>) -> Result<T, Error> {
+    let mut de = tokens.into();
+    T::deserialize(&mut de)
+}
+
+pub fn from_tokens_braced<'de, T: Deserialize<'de>>(tokens: impl Into<TokenStream>) -> Result<T, Error> {
+    from_tokens(vec![TokenTree::Group(Group::new(Delimiter::Brace, tokens.into()))])
+}
 
 impl<I: IntoIterator<Item=TokenTree>> From<I> for DeserializableTokenStream {
     fn from(value: I) -> Self {
@@ -14,7 +23,7 @@ impl<I: IntoIterator<Item=TokenTree>> From<I> for DeserializableTokenStream {
 }
 
 #[derive(Debug, Error)]
-pub enum SerdeTokenStreamError {
+pub enum Error {
     #[error("{0}")]
     Custom(String),
 
@@ -82,10 +91,10 @@ pub enum SerdeTokenStreamError {
     InvalidEqualsSeparator(syn::Error),
 }
 
-impl SerdeTokenStreamError {
+impl Error {
     #[must_use]
     pub const fn is_eof_error(&self) -> bool {
-        use SerdeTokenStreamError as S;
+        use Error as S;
         
         matches!(self, S::EOF | S::BoolEOF | S::IntEOF | S::FloatEOF | S::CharEOF | S::StringEOF | S::ByteStringEOF | S::IdentEOF | S::ArrayEOF | S::MapEOF | S::EnumEOF | S::CommaSeparatorEOF | S::EqualsSeparatorEOF)
     }
@@ -96,19 +105,19 @@ macro_rules! deserialize_int {
         fn $deserialize_fn<V>(self, visitor: V) -> Result<V::Value, Self::Error>
         where
             V: Visitor<'de> {
-            let tt = self.0.next().ok_or(SerdeTokenStreamError::IntEOF)?;
+            let tt = self.0.next().ok_or(Error::IntEOF)?;
             let span = tt.span();
             let lit = if let TokenTree::Literal(lit) = tt && let Lit::Int(lit) = Lit::new(lit) {
                 lit
             } else {
-                return Err(SerdeTokenStreamError::InvalidInt(syn::Error::new(span, "Expected an integer")))
+                return Err(Error::InvalidInt(syn::Error::new(span, "Expected an integer")))
             };
             
             if lit.suffix().ends_with($suffix) || lit.suffix().is_empty() {
-                let val = lit.base10_parse().map_err(SerdeTokenStreamError::InvalidInt)?;
+                let val = lit.base10_parse().map_err(Error::InvalidInt)?;
                 visitor.$visit_fn(val)
             } else {
-                Err(SerdeTokenStreamError::InvalidInt(syn::Error::new(span, concat!("Invalid integer suffix, expected `` or `", $suffix, "`"))))
+                Err(Error::InvalidInt(syn::Error::new(span, concat!("Invalid integer suffix, expected `` or `", $suffix, "`"))))
             }
         }
     };
@@ -119,36 +128,36 @@ macro_rules! deserialize_float {
         fn $deserialize_fn<V>(self, visitor: V) -> Result<V::Value, Self::Error>
         where
             V: Visitor<'de> {
-            let tt = self.0.next().ok_or(SerdeTokenStreamError::FloatEOF)?;
+            let tt = self.0.next().ok_or(Error::FloatEOF)?;
             let span = tt.span();
             let lit = if let TokenTree::Literal(lit) = tt && let Lit::Float(lit) = Lit::new(lit) {
                 lit
             } else {
-                return Err(SerdeTokenStreamError::InvalidFloat(syn::Error::new(span, "Expected a float")))
+                return Err(Error::InvalidFloat(syn::Error::new(span, "Expected a float")))
             };
             if lit.suffix().ends_with($suffix) || lit.suffix().is_empty() {
-                let val = lit.base10_parse().map_err(SerdeTokenStreamError::InvalidFloat)?;
+                let val = lit.base10_parse().map_err(Error::InvalidFloat)?;
                 visitor.$visit_fn(val)
             } else {
-                Err(SerdeTokenStreamError::InvalidFloat(syn::Error::new(span, concat!("Invalid float suffix, expected `` or `", $suffix, "`"))))
+                Err(Error::InvalidFloat(syn::Error::new(span, concat!("Invalid float suffix, expected `` or `", $suffix, "`"))))
             }
         }
     };
 }
 
-impl serde::de::Error for SerdeTokenStreamError {
+impl serde::de::Error for Error {
     fn custom<T>(msg: T) -> Self where T: Display {
         Self::Custom(msg.to_string())
     }
 }
 
 impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
-    type Error = SerdeTokenStreamError;
+    type Error = Error;
 
     fn deserialize_any<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        match self.0.peek().ok_or(SerdeTokenStreamError::EOF)? {
+        match self.0.peek().ok_or(Error::EOF)? {
             TokenTree::Group(group) if group.delimiter() == Delimiter::Brace => self.deserialize_map(visitor),
             TokenTree::Group(group) if group.delimiter() == Delimiter::Bracket => self.deserialize_seq(visitor),
             TokenTree::Ident(ident) if ident == "true" || ident == "false" => self.deserialize_bool(visitor),
@@ -161,13 +170,13 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                         match int.suffix().trim_start_matches("_") {
                             "i8" => self.deserialize_i8(visitor),
                             "i16" => self.deserialize_i16(visitor),
-                            "i16" => self.deserialize_i32(visitor),
+                            "i32" => self.deserialize_i32(visitor),
                             "i64" => self.deserialize_i64(visitor),
                             "u8" => self.deserialize_u8(visitor),
                             "u16" => self.deserialize_u16(visitor),
-                            "u16" => self.deserialize_u32(visitor),
+                            "u32" => self.deserialize_u32(visitor),
                             "u64" => self.deserialize_u64(visitor),
-                            _ => Err(SerdeTokenStreamError::InvalidInt(syn::Error::new(lit.span(), "unknown suffix"))),
+                            _ => Err(Error::InvalidInt(syn::Error::new(lit.span(), "unknown suffix"))),
                         }
                     } else {
                         if int.base10_parse::<u8>().is_ok() {
@@ -187,7 +196,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                         } else if int.base10_parse::<i64>().is_ok() {
                             self.deserialize_i64(visitor)
                         } else {
-                            Err(SerdeTokenStreamError::InvalidInt(syn::Error::new(lit.span(), "unknown number")))
+                            Err(Error::InvalidInt(syn::Error::new(lit.span(), "unknown number")))
                         }
                     }
                 },
@@ -196,11 +205,11 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                         match float.suffix().trim_start_matches("_") {
                             "f32" => self.deserialize_f32(visitor),
                             "f64" => self.deserialize_f32(visitor),
-                            _ => Err(SerdeTokenStreamError::InvalidFloat(syn::Error::new(lit.span(), "unknown suffix"))),
+                            _ => Err(Error::InvalidFloat(syn::Error::new(lit.span(), "unknown suffix"))),
                         }
                     } else {
-                        let f32 = float.base10_parse::<f32>().map_err(SerdeTokenStreamError::InvalidFloat)?;
-                        let f64 = float.base10_parse::<f64>().map_err(SerdeTokenStreamError::InvalidFloat)?;
+                        let f32 = float.base10_parse::<f32>().map_err(Error::InvalidFloat)?;
+                        let f64 = float.base10_parse::<f64>().map_err(Error::InvalidFloat)?;
                         if (f32 as f64).to_bits() == f64.to_bits() {
                             self.deserialize_f32(visitor)
                         } else {
@@ -208,22 +217,22 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                         }
                     }
                 },
-                _ => Err(SerdeTokenStreamError::Invalid(syn::Error::new(lit.span(), "unknown"))),
+                _ => Err(Error::Invalid(syn::Error::new(lit.span(), "unknown"))),
             },
-            tt => Err(SerdeTokenStreamError::Invalid(syn::Error::new(tt.span(), "unknown")))
+            tt => Err(Error::Invalid(syn::Error::new(tt.span(), "unknown")))
         }
     }
 
     fn deserialize_bool<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        let TokenTree::Ident(ident) = self.0.next().ok_or(SerdeTokenStreamError::BoolEOF)? else { return Err(SerdeTokenStreamError::BoolEOF) };
+        let TokenTree::Ident(ident) = self.0.next().ok_or(Error::BoolEOF)? else { return Err(Error::BoolEOF) };
         if ident == "false" {
             visitor.visit_bool(false)
         } else if ident == "true" {
             visitor.visit_bool(true)
         } else {
-            Err(SerdeTokenStreamError::InvalidBool(syn::Error::new(ident.span(), "expected `true` or `false`.")))
+            Err(Error::InvalidBool(syn::Error::new(ident.span(), "expected `true` or `false`.")))
         }
     }
 
@@ -242,9 +251,9 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
     fn deserialize_char<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        let Some(TokenTree::Literal(lit)) = self.0.next() else { return Err(SerdeTokenStreamError::CharEOF) };
+        let Some(TokenTree::Literal(lit)) = self.0.next() else { return Err(Error::CharEOF) };
         let span = lit.span();
-        let Lit::Char(lit) = Lit::new(lit) else { return Err(SerdeTokenStreamError::InvalidChar(syn::Error::new(span, "Expected a char"))) };
+        let Lit::Char(lit) = Lit::new(lit) else { return Err(Error::InvalidChar(syn::Error::new(span, "Expected a char"))) };
         visitor.visit_char(lit.value())
     }
 
@@ -257,9 +266,9 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
     fn deserialize_string<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        let Some(TokenTree::Literal(lit)) = self.0.next() else { return Err(SerdeTokenStreamError::StringEOF) };
+        let Some(TokenTree::Literal(lit)) = self.0.next() else { return Err(Error::StringEOF) };
         let span = lit.span();
-        let Lit::Str(lit) = Lit::new(lit) else { return Err(SerdeTokenStreamError::InvalidString(syn::Error::new(span, "Expected a string"))) };
+        let Lit::Str(lit) = Lit::new(lit) else { return Err(Error::InvalidString(syn::Error::new(span, "Expected a string"))) };
         visitor.visit_string(lit.value())
     }
 
@@ -272,9 +281,9 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
     fn deserialize_byte_buf<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        let Some(TokenTree::Literal(lit)) = self.0.next() else { return Err(SerdeTokenStreamError::ByteStringEOF) };
+        let Some(TokenTree::Literal(lit)) = self.0.next() else { return Err(Error::ByteStringEOF) };
         let span = lit.span();
-        let Lit::ByteStr(lit) = Lit::new(lit) else { return Err(SerdeTokenStreamError::InvalidByteString(syn::Error::new(span, "Expected a byte-string"))) };
+        let Lit::ByteStr(lit) = Lit::new(lit) else { return Err(Error::InvalidByteString(syn::Error::new(span, "Expected a byte-string"))) };
         visitor.visit_byte_buf(lit.value())
     }
 
@@ -313,10 +322,10 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
     fn deserialize_seq<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        let Some(TokenTree::Group(group)) = self.0.next() else { return Err(SerdeTokenStreamError::ArrayEOF) };
+        let Some(TokenTree::Group(group)) = self.0.next() else { return Err(Error::ArrayEOF) };
         let delim_span = group.delim_span();
         if group.delimiter() != Delimiter::Bracket {
-            return Err(SerdeTokenStreamError::InvalidArray(syn::Error::new(delim_span.open(), "Expected `[`")));
+            return Err(Error::InvalidArray(syn::Error::new(delim_span.open(), "Expected `[`")));
         }
 
         let inner: DeserializableTokenStream = group.stream().into();
@@ -327,7 +336,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         }
 
         impl<'a> SeqAccess<'a> for Seq {
-            type Error = SerdeTokenStreamError;
+            type Error = Error;
 
             fn next_element_seed<T>(&mut self, seed: T) -> Result<Option<T::Value>, Self::Error>
             where
@@ -338,7 +347,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                     if let TokenTree::Punct(punct) = tt && punct.as_char() == ',' {
                         // good
                     } else {
-                        return Err(SerdeTokenStreamError::InvalidCommaSeparator(syn::Error::new(span, "Expected a comma separator")))
+                        return Err(Error::InvalidCommaSeparator(syn::Error::new(span, "Expected a comma separator")))
                     }
                 }
                 
@@ -348,7 +357,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         
         visitor.visit_seq(Seq { inner, first: true }).map_err(|e| {
             if e.is_eof_error() {
-                SerdeTokenStreamError::InvalidArray(syn::Error::new(delim_span.close(), e))
+                Error::InvalidArray(syn::Error::new(delim_span.close(), e))
             } else {
                 e
             }
@@ -375,10 +384,10 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
     fn deserialize_map<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de> {
-        let Some(TokenTree::Group(group)) = self.0.next() else { return Err(SerdeTokenStreamError::MapEOF) };
+        let Some(TokenTree::Group(group)) = self.0.next() else { return Err(Error::MapEOF) };
         let delim_span = group.delim_span();
         if group.delimiter() != Delimiter::Brace {
-            return Err(SerdeTokenStreamError::InvalidMap(syn::Error::new(delim_span.open(), "Expected `[`")));
+            return Err(Error::InvalidMap(syn::Error::new(delim_span.open(), "Expected `[`")));
         }
 
         let inner: DeserializableTokenStream = group.stream().into();
@@ -389,7 +398,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         }
 
         impl<'a> MapAccess<'a> for Map {
-            type Error = SerdeTokenStreamError;
+            type Error = Error;
 
             fn next_key_seed<K>(&mut self, seed: K) -> Result<Option<K::Value>, Self::Error>
             where
@@ -403,7 +412,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                     if let TokenTree::Punct(punct) = tt && punct.as_char() == ',' {
                         // good
                     } else {
-                        return Err(SerdeTokenStreamError::InvalidCommaSeparator(syn::Error::new(span, "Expected a comma separator")))
+                        return Err(Error::InvalidCommaSeparator(syn::Error::new(span, "Expected a comma separator")))
                     }
                 }
                 
@@ -413,12 +422,12 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
             fn next_value_seed<V>(&mut self, seed: V) -> Result<V::Value, Self::Error>
             where
                 V: serde::de::DeserializeSeed<'a> {
-                let tt = self.inner.0.next().ok_or(SerdeTokenStreamError::EqualsSeparatorEOF)?;
+                let tt = self.inner.0.next().ok_or(Error::EqualsSeparatorEOF)?;
                 let span = tt.span();
                 if let TokenTree::Punct(punct) = tt && punct.as_char() == '=' {
                     // good
                 } else {
-                    return Err(SerdeTokenStreamError::InvalidEqualsSeparator(syn::Error::new(span, "Expected an equals separator")))
+                    return Err(Error::InvalidEqualsSeparator(syn::Error::new(span, "Expected an equals separator")))
                 }
 
                 seed.deserialize(&mut self.inner)
@@ -427,7 +436,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         
         visitor.visit_map(Map { inner, first: true }).map_err(|e| {
             if e.is_eof_error() {
-                SerdeTokenStreamError::InvalidMap(syn::Error::new(delim_span.close(), e))
+                Error::InvalidMap(syn::Error::new(delim_span.close(), e))
             } else {
                 e
             }
@@ -457,7 +466,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         struct VariantAccess(DeserializableTokenStream);
 
         impl<'a> serde::de::VariantAccess<'a> for VariantAccess {
-            type Error = SerdeTokenStreamError;
+            type Error = Error;
 
             fn unit_variant(self) -> Result<(), Self::Error> {
                 Ok(())
@@ -487,7 +496,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         }
 
         impl<'a> EnumAccess<'a> for VariantAccess {
-            type Error = SerdeTokenStreamError;
+            type Error = Error;
 
             type Variant = VariantAccess;
 
@@ -495,13 +504,13 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
             where
                 V: serde::de::DeserializeSeed<'a> {
                 let variant = seed.deserialize(MapKey(&mut self.0))?;
-                let tt = self.0.0.next().ok_or(SerdeTokenStreamError::MapEOF)?;
+                let tt = self.0.0.next().ok_or(Error::MapEOF)?;
                 let span = tt.span();
                 if let TokenTree::Punct(punct) = tt && punct.as_char() == '=' {
-                    let next = self.0.0.next().ok_or(SerdeTokenStreamError::MapEOF)?;
+                    let next = self.0.0.next().ok_or(Error::MapEOF)?;
                     Ok((variant, VariantAccess(vec![next].into())))
                 } else {
-                    Err(SerdeTokenStreamError::InvalidMap(syn::Error::new(span, "Expected an equals sign and a braced body")))
+                    Err(Error::InvalidMap(syn::Error::new(span, "Expected an equals sign and a braced body")))
                 }
             }
         }
@@ -512,7 +521,7 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
         struct UnitEnumAccess<'a>(&'a mut DeserializableTokenStream);
         
         impl<'a> serde::de::VariantAccess<'a> for UnitVariantAccess {
-            type Error = SerdeTokenStreamError;
+            type Error = Error;
 
             fn unit_variant(self) -> Result<(), Self::Error> {
                 Ok(())
@@ -521,13 +530,13 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
             fn newtype_variant_seed<T>(self, _seed: T) -> Result<T::Value, Self::Error>
             where
                 T: serde::de::DeserializeSeed<'a> {
-                Err(SerdeTokenStreamError::invalid_type(serde::de::Unexpected::NewtypeVariant, &"unit variant"))
+                Err(serde::de::Error::invalid_type(serde::de::Unexpected::NewtypeVariant, &"unit variant"))
             }
 
             fn tuple_variant<V>(self, _len: usize, _visitor: V) -> Result<V::Value, Self::Error>
             where
                 V: Visitor<'a> {
-                Err(SerdeTokenStreamError::invalid_type(serde::de::Unexpected::TupleVariant, &"unit variant"))
+                Err(serde::de::Error::invalid_type(serde::de::Unexpected::TupleVariant, &"unit variant"))
             }
 
             fn struct_variant<V>(
@@ -537,12 +546,12 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
             ) -> Result<V::Value, Self::Error>
             where
                 V: Visitor<'a> {
-                Err(SerdeTokenStreamError::invalid_type(serde::de::Unexpected::StructVariant, &"unit variant"))
+                Err(serde::de::Error::invalid_type(serde::de::Unexpected::StructVariant, &"unit variant"))
             }
         }
 
         impl<'a> serde::de::EnumAccess<'a> for UnitEnumAccess<'_> {
-            type Error = SerdeTokenStreamError;
+            type Error = Error;
 
             type Variant = UnitVariantAccess;
 
@@ -561,8 +570,8 @@ impl<'de> Deserializer<'de> for &'_ mut DeserializableTokenStream {
                 visitor.visit_enum(access)
             },
             Some(TokenTree::Literal(lit)) if let Lit::Str(_) = Lit::new(lit.clone()) => visitor.visit_enum(UnitEnumAccess(self)),
-            Some(tt) => Err(SerdeTokenStreamError::InvalidEnum(syn::Error::new(tt.span(), "Expected either a `{` group or string literal for an enum variant"))),
-            None => Err(SerdeTokenStreamError::EnumEOF),
+            Some(tt) => Err(Error::InvalidEnum(syn::Error::new(tt.span(), "Expected either a `{` group or string literal for an enum variant"))),
+            None => Err(Error::EnumEOF),
         }
     }
 
@@ -635,7 +644,7 @@ pub fn deserialize_one_path<'de, D: Deserializer<'de>>(
         }
     }
 
-    deserializer.deserialize_any(OneVisitor)
+    deserializer.deserialize_string(OneVisitor)
 }
 
 struct MapKey<'a>(&'a mut DeserializableTokenStream);
@@ -649,7 +658,7 @@ macro_rules! deserialize_identifier {
 }
 
 impl<'de> Deserializer<'de> for MapKey<'_> {
-    type Error = SerdeTokenStreamError;
+    type Error = Error;
 
     deserialize_identifier!(deserialize_any);
     deserialize_identifier!(deserialize_bool);
@@ -681,7 +690,7 @@ impl<'de> Deserializer<'de> for MapKey<'_> {
     deserialize_identifier!(deserialize_ignored_any);
 
     fn deserialize_identifier<V>(self, visitor: V) -> Result<V::Value, Self::Error> where V: Visitor<'de> {
-        let Some(TokenTree::Ident(ident)) = self.0.0.next() else { return Err(SerdeTokenStreamError::IdentEOF) };
+        let Some(TokenTree::Ident(ident)) = self.0.0.next() else { return Err(Error::IdentEOF) };
         visitor.visit_string(ident.to_string())
     }
 }

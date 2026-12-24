@@ -31,14 +31,11 @@ impl ParsedMixinFile {
             .attrs
             .into_iter()
             .nth(0)
+            .filter(|attr| attr.path().is_ident("mixin"))
             .and_then(|attr| attr.meta.require_list().ok().cloned())
             .ok_or(err::ParseMixinFileError::NoAttribute)?;
-        
-        if !mixin_attr.path.is_ident("mixin") {
-            return Err(err::ParseMixinFileError::NoAttribute);
-        }
 
-        let MixinAttribute { target, priority } = json5::from_str::<MixinAttribute>(&mixin_attr.tokens.to_string())
+        let MixinAttribute { target, priority } = crate::serde::from_tokens_braced::<MixinAttribute>(mixin_attr.tokens)
             .map_err(err::ParseMixinFileError::InvalidAttribute)?;
 
         let items = file.items.into_iter().map(MixinFileItem::parse_from_item).collect::<Result<Vec<MixinFileItem>, err::ParseMixinFileItemError>>()?;
@@ -76,7 +73,7 @@ mod err {
         #[error("Expected a leading #![mixin(..)] module attribute.")]
         NoAttribute,
         #[error("Invalid #![mixin(..)] attribute: {0}")]
-        InvalidAttribute(json5::Error),
+        InvalidAttribute(crate::serde::Error),
         #[error(transparent)]
         Item(#[from] ParseMixinFileItemError),
     }

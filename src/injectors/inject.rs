@@ -21,7 +21,7 @@ impl InjectorItemTrait for InjectMixin {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct InjectAttribute {
-            #[serde(deserialize_with = "crate::serde::deserialize_one_or_more_paths")]
+            #[serde(rename = "function", deserialize_with = "crate::serde::deserialize_one_or_more_paths")]
             target_functions: Vec<syn::Path>,
             at: At,
             #[serde(default)]
@@ -30,7 +30,7 @@ impl InjectorItemTrait for InjectMixin {
             priority: i32,
         }
 
-        let InjectAttribute { target_functions, at, failsoft, priority } = json5::from_str(&attribute_contents.to_string()).map_err(ParseInjectError::InvalidAttribute)?;
+        let InjectAttribute { target_functions, at, failsoft, priority } = crate::serde::from_tokens_braced(attribute_contents).map_err(ParseInjectError::InvalidAttribute)?;
         
         Ok(Self {
             item_fn,
@@ -48,6 +48,6 @@ pub mod err {
     #[derive(Debug, Error)]
     pub enum ParseInjectError {
         #[error("Invalid #[inject(..)] attribute: {0}")]
-        InvalidAttribute(json5::Error),
+        InvalidAttribute(crate::serde::Error),
     }
 }

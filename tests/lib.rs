@@ -2,8 +2,9 @@ use mixin_core::file::ParsedMixinFile;
 
 #[test]
 fn main() {
+    // todo: make it support not just `target = ".."` and support inline variations via serde coolness
     let file = syn::parse_file(r#"
-#![mixin("target_crate")]
+#![mixin(target = "target_crate")]
 
 #[inject(function = "main", at = { value = "HEAD" })]
 fn at_head() {
@@ -11,5 +12,8 @@ fn at_head() {
 }
 "#).unwrap();
 
-    let mixin_file = ParsedMixinFile::parse_from_file(file).unwrap();
+    let mixin_file = match ParsedMixinFile::parse_from_file(file) {
+        Ok(x) => x,
+        Err(e) => panic!("{e}"),
+    };
 }
