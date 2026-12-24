@@ -35,7 +35,7 @@ impl ParsedMixinFile {
             .and_then(|attr| attr.meta.require_list().ok().cloned())
             .ok_or(err::ParseMixinFileError::NoAttribute)?;
 
-        let MixinAttribute { target, priority } = crate::serde::from_tokens_braced::<MixinAttribute>(mixin_attr.tokens)
+        let MixinAttribute { target, priority } = toml::de::ValueDeserializer::parse(&format!("{{{}}}", mixin_attr.tokens)).and_then(MixinAttribute::deserialize)
             .map_err(err::ParseMixinFileError::InvalidAttribute)?;
 
         let items = file.items.into_iter().map(MixinFileItem::parse_from_item).collect::<Result<Vec<MixinFileItem>, err::ParseMixinFileItemError>>()?;
@@ -73,7 +73,7 @@ mod err {
         #[error("Expected a leading #![mixin(..)] module attribute.")]
         NoAttribute,
         #[error("Invalid #![mixin(..)] attribute: {0}")]
-        InvalidAttribute(crate::serde::Error),
+        InvalidAttribute(toml::de::Error),
         #[error(transparent)]
         Item(#[from] ParseMixinFileItemError),
     }

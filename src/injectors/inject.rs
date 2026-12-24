@@ -30,7 +30,7 @@ impl InjectorItemTrait for InjectMixin {
             priority: i32,
         }
 
-        let InjectAttribute { target_functions, at, failsoft, priority } = crate::serde::from_tokens_braced(attribute_contents).map_err(ParseInjectError::InvalidAttribute)?;
+        let InjectAttribute { target_functions, at, failsoft, priority } = toml::de::ValueDeserializer::parse(&format!("{{{attribute_contents}}}")).and_then(InjectAttribute::deserialize).map_err(ParseInjectError::InvalidAttribute)?;
         
         Ok(Self {
             item_fn,
@@ -48,6 +48,6 @@ pub mod err {
     #[derive(Debug, Error)]
     pub enum ParseInjectError {
         #[error("Invalid #[inject(..)] attribute: {0}")]
-        InvalidAttribute(crate::serde::Error),
+        InvalidAttribute(toml::de::Error),
     }
 }
