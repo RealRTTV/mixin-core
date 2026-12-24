@@ -1,19 +1,13 @@
 use serde::Deserialize;
-use syn::Item;
 
-use crate::{injectors::item::InjectorItem, serde::from_tokens_or_inline};
+use crate::{apply_ctx::ApplyCtx, injectors::item::{InjectorItem, err::ParseInjectorError}, serde::from_tokens_or_inline};
 
 #[derive(Debug, Clone)]
 pub struct ParsedMixinFile {
     target: syn::Path,
     priority: i32,
-    items: Vec<MixinFileItem>
-}
-
-#[derive(Debug, Clone)]
-pub enum MixinFileItem {
-    // Shadow(ShadowItem),
-    Injector(InjectorItem),
+    // shadow_items: Vec<ShadowItem>,
+    injector_items: Vec<InjectorItem>,
 }
 
 impl ParsedMixinFile {
@@ -21,7 +15,7 @@ impl ParsedMixinFile {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct MixinAttribute {
-            #[serde(deserialize_with = "crate::serde::deserialize_one_path")]
+            #[serde(deserialize_with = "crate::serde::deserialize_one_syn")]
             target: syn::Path,
             #[serde(default)]
             priority: i32,
@@ -37,35 +31,29 @@ impl ParsedMixinFile {
 
         let MixinAttribute { target, priority } = from_tokens_or_inline(mixin_attr.tokens, "target").map_err(err::ParseMixinFileError::InvalidAttribute)?;
 
-        let items = file.items.into_iter().map(MixinFileItem::parse_from_item).collect::<Result<Vec<MixinFileItem>, err::ParseMixinFileItemError>>()?;
+        let injector_items: Vec<InjectorItem> = file.items.into_iter().map(InjectorItem::parse_from_item).collect::<Result<Vec<InjectorItem>, ParseInjectorError>>()?;
 
         Ok(Self {
             target,
             priority,
-            items,
+            // shadow_items,
+            injector_items,
         })
     }
-}
 
-impl MixinFileItem {
-    pub fn parse_from_item(item: syn::Item) -> Result<Self, err::ParseMixinFileItemError> {
-        Ok(match item {
-            Item::Fn(item_fn) => {
-                if item_fn.attrs.iter().any(InjectorItem::is_injector_attr) {
-                    Self::Injector(InjectorItem::parse_from_fn(item_fn)?)
-                } else {
-                    todo!()
-                }
-            },
-            _ => todo!(),
-        })
+    pub fn apply(mut self, file: syn::File) -> Result<syn::File, err::ApplyMixinFileError> {
+        self.injector_items.sort_by(|a, b| b.priority().cmp(&a.priority()));
+        let mut ctx = ApplyCtx::new(file);
+        for injector in self.injector_items {
+            injector.inject(&mut ctx)?;
+        }
+        Ok(ctx.into_file())
     }
 }
 
 mod err {
     use thiserror::Error;
-
-    use crate::injectors::item::err::ParseInjectorError;
+    use crate::injectors::item::err::{ApplyInjectorError, ParseInjectorError};
 
     #[derive(Debug, Error)]
     pub enum ParseMixinFileError {
@@ -74,12 +62,18 @@ mod err {
         #[error("Invalid #![mixin(..)] attribute: {0}")]
         InvalidAttribute(toml::de::Error),
         #[error(transparent)]
-        Item(#[from] ParseMixinFileItemError),
+        Injector(#[from] ParseInjectorError),
     }
 
     #[derive(Debug, Error)]
     pub enum ParseMixinFileItemError {
         #[error(transparent)]
         Injector(#[from] ParseInjectorError),
+    }
+
+    #[derive(Debug, Error)]
+    pub enum ApplyMixinFileError {
+        #[error(transparent)]
+        Injector(#[from] ApplyInjectorError),
     }
 }

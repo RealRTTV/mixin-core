@@ -1,13 +1,13 @@
 use std::error::Error;
 
 use proc_macro2::TokenStream;
-use syn::{Attribute, ItemFn, Meta, MetaList};
+use syn::{Attribute, Item, ItemFn, Meta, MetaList};
 
-use crate::injectors::{inject::InjectMixin, item::err::ParseInjectorError};
+use crate::{apply_ctx::ApplyCtx, at::At, injectors::{inject::InjectInjector, item::err::{ApplyInjectorError, ParseInjectorError}}};
 
 #[derive(Debug, Clone)]
 pub enum InjectorItem {
-    Inject(InjectMixin),
+    Inject(InjectInjector),
 }
 
 pub trait InjectorItemTrait {
@@ -16,32 +16,102 @@ pub trait InjectorItemTrait {
     type ParseError: Error + Into<ParseInjectorError>;
 
     fn parse_from_fn(item_fn: ItemFn, attribute_contents: TokenStream) -> Result<Self, Self::ParseError> where Self: Sized;
+
+    #[must_use]
+    fn priority(&self) -> i32;
+
+    #[must_use]
+    fn at(&self) -> &At;
+
+    #[must_use]
+    fn functions(&self) -> &[syn::Ident];
+
+    type ApplyError: Error + Into<ApplyInjectorError>;
+
+    fn inject_at_head(&self, item_fn: &mut ItemFn) -> Result<(), Self::ApplyError>;
+
+    fn into_injector_fn(self) -> ItemFn;
 }
 
 impl InjectorItem {
+    pub fn parse_from_item(item: syn::Item) -> Result<Self, err::ParseInjectorError> {
+        Ok(match item {
+            Item::Fn(item_fn) => {
+                if item_fn.attrs.iter().any(InjectorItem::is_injector_attr) {
+                    InjectorItem::parse_from_fn(item_fn)?
+                } else {
+                    todo!()
+                }
+            },
+            _ => todo!(),
+        })
+    }
+    
     #[must_use]
     pub fn is_injector_attr(attr: &syn::Attribute) -> bool {
         if let Some(ident) = attr.meta.path().get_ident() {
-            matches!(&*ident.to_string(), InjectMixin::IDENT)
+            matches!(&*ident.to_string(), InjectInjector::IDENT)
         } else {
             false
         }
     }
 
-    pub fn parse_from_fn(item_fn: ItemFn) -> Result<Self, err::ParseInjectorError> {
+    fn parse_from_fn(item_fn: ItemFn) -> Result<Self, err::ParseInjectorError> {
         let Attribute { meta: Meta::List(MetaList { path, tokens, .. }), .. } = item_fn.attrs.iter().find(|x| Self::is_injector_attr(x)).expect("No mixin attribute").clone() else { return Err(err::ParseInjectorError::NotAList) };
         let ident = path.get_ident().expect("Expected path to be an ident");
         Ok(match &*ident.to_string() {
-            InjectMixin::IDENT => InjectorItem::Inject(InjectMixin::parse_from_fn(item_fn, tokens).map_err(Into::<err::ParseInjectorError>::into)?),
+            InjectInjector::IDENT => InjectorItem::Inject(InjectInjector::parse_from_fn(item_fn, tokens).map_err(Into::<err::ParseInjectorError>::into)?),
             injector => panic!("Encountered an unknown injector '{injector}'"),
         })
+    }
+
+    pub fn inject(self, ctx: &mut ApplyCtx) -> Result<(), err::ApplyInjectorError> {
+        let at = self.at().clone();
+        at.inject(self, ctx)?;
+        Ok(())
+    }
+}
+
+impl InjectorItem {
+    #[must_use]
+    pub fn priority(&self) -> i32 {
+        match self {
+            InjectorItem::Inject(x) => x.priority(),
+        }
+    }
+
+    #[must_use]
+    pub fn at(&self) -> &At {
+        match self {
+            InjectorItem::Inject(x) => x.at(),
+        }
+    }
+
+    #[must_use]
+    pub fn functions(&self) -> &[syn::Ident] {
+        match self {
+            InjectorItem::Inject(x) => x.functions(),
+        }
+    }
+
+    pub fn inject_at_head(&self, item_fn: &mut ItemFn) -> Result<(), err::ApplyInjectorError> {
+        Ok(match self {
+            InjectorItem::Inject(x) => x.inject_at_head(item_fn)?,
+        })
+    }
+
+    #[must_use]
+    pub fn into_injector_fn(self) -> ItemFn {
+        match self {
+            InjectorItem::Inject(x) => x.into_injector_fn(),
+        }
     }
 }
 
 pub mod err {
     use thiserror::Error;
 
-    use crate::injectors::inject::err::ParseInjectError;
+    use crate::{at::err::AtError, injectors::inject::err::{ApplyInjectError, ParseInjectError}};
 
     #[derive(Debug, Error)]
     pub enum ParseInjectorError {
@@ -49,5 +119,13 @@ pub mod err {
         NotAList,
         #[error(transparent)]
         Inject(#[from] ParseInjectError),
+    }
+
+    #[derive(Debug, Error)]
+    pub enum ApplyInjectorError {
+        #[error(transparent)]
+        At(#[from] AtError),
+        #[error(transparent)]
+        Inject(#[from] ApplyInjectError),
     }
 }

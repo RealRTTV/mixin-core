@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use serde::{
@@ -25,13 +27,13 @@ pub fn from_tokens_or_inline<T: DeserializeOwned>(
     }
 }
 
-pub fn deserialize_one_or_more_paths<'de, D: Deserializer<'de>>(
+pub fn deserialize_one_or_more_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
     deserializer: D,
-) -> Result<Vec<syn::Path>, D::Error> {
-    struct OneOrMoreVisitor;
+) -> Result<Vec<T>, D::Error> {
+    struct OneOrMoreVisitor<T: syn::parse::Parse>(PhantomData<T>);
 
-    impl<'de2> Visitor<'de2> for OneOrMoreVisitor {
-        type Value = Vec<syn::Path>;
+    impl<'de2, T: syn::parse::Parse> Visitor<'de2> for OneOrMoreVisitor<T> {
+        type Value = Vec<T>;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
             write!(
@@ -45,7 +47,7 @@ pub fn deserialize_one_or_more_paths<'de, D: Deserializer<'de>>(
             E: serde::de::Error,
         {
             Ok(vec![
-                syn::parse_str::<syn::Path>(v).map_err(serde::de::Error::custom)?,
+                syn::parse_str::<T>(v).map_err(serde::de::Error::custom)?,
             ])
         }
 
@@ -55,22 +57,22 @@ pub fn deserialize_one_or_more_paths<'de, D: Deserializer<'de>>(
         {
             let mut vec = vec![];
             while let Some(v) = seq.next_element::<String>()? {
-                vec.push(syn::parse_str::<syn::Path>(&v).map_err(serde::de::Error::custom)?);
+                vec.push(syn::parse_str::<T>(&v).map_err(serde::de::Error::custom)?);
             }
             Ok(vec)
         }
     }
 
-    deserializer.deserialize_any(OneOrMoreVisitor)
+    deserializer.deserialize_any(OneOrMoreVisitor::<T>(PhantomData))
 }
 
-pub fn deserialize_one_path<'de, D: Deserializer<'de>>(
+pub fn deserialize_one_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
     deserializer: D,
-) -> Result<syn::Path, D::Error> {
-    struct OneVisitor;
+) -> Result<T, D::Error> {
+    struct OneVisitor<T>(PhantomData<T>);
 
-    impl<'de2> Visitor<'de2> for OneVisitor {
-        type Value = syn::Path;
+    impl<'de2, T: syn::parse::Parse> Visitor<'de2> for OneVisitor<T> {
+        type Value = T;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
             write!(formatter, "a string representing a path")
@@ -80,9 +82,9 @@ pub fn deserialize_one_path<'de, D: Deserializer<'de>>(
         where
             E: serde::de::Error,
         {
-            Ok(syn::parse_str::<syn::Path>(v).map_err(serde::de::Error::custom)?)
+            Ok(syn::parse_str::<T>(v).map_err(serde::de::Error::custom)?)
         }
     }
 
-    deserializer.deserialize_string(OneVisitor)
+    deserializer.deserialize_string(OneVisitor::<T>(PhantomData))
 }

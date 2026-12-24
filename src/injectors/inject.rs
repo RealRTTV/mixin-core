@@ -1,18 +1,19 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use serde::Deserialize;
+use syn::{ItemFn, Token, parse_quote};
 
-use crate::{at::At, injectors::{inject::err::ParseInjectError, item::InjectorItemTrait}, serde::from_tokens};
+use crate::{at::At, injectors::{inject::err::{ApplyInjectError, ParseInjectError}, item::{InjectorItem, InjectorItemTrait}}, serde::from_tokens};
 
 #[derive(Debug, Clone)]
-pub struct InjectMixin {
+pub struct InjectInjector {
     item_fn: syn::ItemFn,
-    target_functions: Vec<syn::Path>,
+    target_functions: Vec<syn::Ident>,
     at: At,
     failsoft: bool,
     priority: i32,
 }
 
-impl InjectorItemTrait for InjectMixin {
+impl InjectorItemTrait for InjectInjector {
     const IDENT: &str = "inject";
 
     type ParseError = err::ParseInjectError;
@@ -21,8 +22,8 @@ impl InjectorItemTrait for InjectMixin {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct InjectAttribute {
-            #[serde(rename = "function", deserialize_with = "crate::serde::deserialize_one_or_more_paths")]
-            target_functions: Vec<syn::Path>,
+            #[serde(rename = "function", deserialize_with = "crate::serde::deserialize_one_or_more_syn")]
+            target_functions: Vec<syn::Ident>,
             #[serde(deserialize_with = "crate::at::deserialize_at")]
             at: At,
             #[serde(default)]
@@ -41,6 +42,34 @@ impl InjectorItemTrait for InjectMixin {
             priority,
         })
     }
+
+    fn priority(&self) -> i32 {
+        self.priority
+    }
+
+    fn at(&self) -> &At {
+        &self.at
+    }
+
+    fn functions(&self) -> &[syn::Ident] {
+        &self.target_functions
+    }
+
+    type ApplyError = ApplyInjectError;
+
+    fn inject_at_head(&self, item_fn: &mut ItemFn) -> Result<(), Self::ApplyError> {
+        let name = &self.item_fn.sig.ident;
+        item_fn.block.stmts.insert(0, parse_quote! {
+            __mixin::#name();
+        });
+        Ok(())
+    }
+
+    fn into_injector_fn(mut self) -> ItemFn {
+        self.item_fn.attrs.retain(|attr| !InjectorItem::is_injector_attr(attr));
+        self.item_fn.vis = syn::Visibility::Public(Token![pub](Span::call_site()));
+        self.item_fn
+    }
 }
 
 pub mod err {
@@ -50,5 +79,10 @@ pub mod err {
     pub enum ParseInjectError {
         #[error("Invalid #[inject(..)] attribute: {0}")]
         InvalidAttribute(toml::de::Error),
+    }
+
+    #[derive(Debug, Error)]
+    pub enum ApplyInjectError {
+        
     }
 }
