@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use syn::Item;
 
-use crate::injectors::item::InjectorItem;
+use crate::{injectors::item::InjectorItem, serde::from_tokens_or_inline};
 
 #[derive(Debug, Clone)]
 pub struct ParsedMixinFile {
@@ -35,8 +35,7 @@ impl ParsedMixinFile {
             .and_then(|attr| attr.meta.require_list().ok().cloned())
             .ok_or(err::ParseMixinFileError::NoAttribute)?;
 
-        let MixinAttribute { target, priority } = toml::de::ValueDeserializer::parse(&format!("{{{}}}", mixin_attr.tokens)).and_then(MixinAttribute::deserialize)
-            .map_err(err::ParseMixinFileError::InvalidAttribute)?;
+        let MixinAttribute { target, priority } = from_tokens_or_inline(mixin_attr.tokens, "target").map_err(err::ParseMixinFileError::InvalidAttribute)?;
 
         let items = file.items.into_iter().map(MixinFileItem::parse_from_item).collect::<Result<Vec<MixinFileItem>, err::ParseMixinFileItemError>>()?;
 

@@ -1,4 +1,29 @@
-use serde::{Deserializer, de::Visitor};
+use proc_macro2::TokenStream;
+use quote::{format_ident, quote};
+use serde::{
+    Deserializer,
+    de::{DeserializeOwned, Visitor},
+};
+
+pub fn from_tokens<T: DeserializeOwned>(
+    tokens: impl Into<TokenStream>,
+) -> Result<T, toml::de::Error> {
+    let tokens = tokens.into();
+    toml::de::ValueDeserializer::parse(&format!("{{ {tokens} }}")).and_then(T::deserialize)
+}
+
+pub fn from_tokens_or_inline<T: DeserializeOwned>(
+    tokens: impl Into<TokenStream>,
+    inline_name: &str,
+) -> Result<T, toml::de::Error> {
+    let tokens = tokens.into();
+    if tokens.clone().into_iter().count() == 1 {
+        let inline_name = format_ident!("{inline_name}");
+        from_tokens(quote! { #inline_name = #tokens })
+    } else {
+        from_tokens(tokens)
+    }
+}
 
 pub fn deserialize_one_or_more_paths<'de, D: Deserializer<'de>>(
     deserializer: D,
@@ -9,7 +34,10 @@ pub fn deserialize_one_or_more_paths<'de, D: Deserializer<'de>>(
         type Value = Vec<syn::Path>;
 
         fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-            write!(formatter, "A list of strings representing paths or a string representing a path")
+            write!(
+                formatter,
+                "A list of strings representing paths or a string representing a path"
+            )
         }
 
         fn visit_str<E>(self, v: &'_ str) -> Result<Self::Value, E>

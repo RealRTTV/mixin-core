@@ -1,7 +1,7 @@
 use proc_macro2::TokenStream;
 use serde::Deserialize;
 
-use crate::{at::At, injectors::{inject::err::ParseInjectError, item::InjectorItemTrait}};
+use crate::{at::At, injectors::{inject::err::ParseInjectError, item::InjectorItemTrait}, serde::from_tokens};
 
 #[derive(Debug, Clone)]
 pub struct InjectMixin {
@@ -23,6 +23,7 @@ impl InjectorItemTrait for InjectMixin {
         struct InjectAttribute {
             #[serde(rename = "function", deserialize_with = "crate::serde::deserialize_one_or_more_paths")]
             target_functions: Vec<syn::Path>,
+            #[serde(deserialize_with = "crate::at::deserialize_at")]
             at: At,
             #[serde(default)]
             failsoft: bool,
@@ -30,7 +31,7 @@ impl InjectorItemTrait for InjectMixin {
             priority: i32,
         }
 
-        let InjectAttribute { target_functions, at, failsoft, priority } = toml::de::ValueDeserializer::parse(&format!("{{{attribute_contents}}}")).and_then(InjectAttribute::deserialize).map_err(ParseInjectError::InvalidAttribute)?;
+        let InjectAttribute { target_functions, at, failsoft, priority } = from_tokens(attribute_contents).map_err(ParseInjectError::InvalidAttribute)?;
         
         Ok(Self {
             item_fn,
