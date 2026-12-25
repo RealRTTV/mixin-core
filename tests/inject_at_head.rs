@@ -20,6 +20,27 @@ fn main() {
 }
 
 #[test]
+fn inject_at_inner_function_head() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "main::inner", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+fn main() {
+    fn inner() {
+        println!("Hello, world!");
+    }
+
+    inner()
+}
+"#,
+"Injected!!!\nHello, world!\n");
+}
+
+#[test]
 fn inject_at_static_method_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
