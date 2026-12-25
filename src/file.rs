@@ -38,15 +38,14 @@ impl ParsedMixinFile {
         })
     }
 
-    pub fn apply(mut self, path_lookup: impl PathLookup) -> Result<(), err::ApplyMixinFileError> {
+    pub fn apply<P: PathLookup>(mut self, path_lookup: P) -> Result<P, err::ApplyMixinFileError> {
         self.injector_items
             .sort_by(|a, b| b.priority().cmp(&a.priority()));
         let mut ctx = ApplyCtx::new(path_lookup, self.target);
         for injector in self.injector_items {
             injector.inject(&mut ctx)?;
         }
-        ctx.finish().unwrap();
-        Ok(())
+        Ok(ctx.finish().map_err(|e| err::ApplyMixinFileError::Finish(e.to_string()))?)
     }
 }
 
@@ -69,5 +68,7 @@ mod err {
     pub enum ApplyMixinFileError {
         #[error(transparent)]
         Injector(#[from] ApplyInjectorError),
+        #[error("{0}")]
+        Finish(String),
     }
 }

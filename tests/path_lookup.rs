@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+use std::process::Command;
+
 use itertools::Either;
 use mixin_core::PathExt;
 use mixin_core::TypePathSegment;
@@ -10,6 +13,7 @@ use syn::PathArguments;
 use syn::Type;
 use syn::TypePath;
 use syn::parse_quote;
+use base64::prelude::*;
 
 pub struct SimpleFakePathLookup {
     base_path: Path,
@@ -178,33 +182,78 @@ pub fn item_for_path_within_file0<'a>(
     None
 }
 
+macro_rules! filename {
+    () => {
+        &format!("mixin-core-test-{}", BASE64_STANDARD.encode(format!("{}-{}-{}", file!(), line!(), column!())))
+    };
+}
+
+fn run_file(file: syn::File, filename: &str, expected_stdout: &str) {
+    let file_contents = prettyplease::unparse(&file);
+    std::fs::write(format!("/tmp/{filename}.rs"), file_contents).unwrap();
+    let output = Command::new("/bin/bash")
+        .arg("-c")
+        .arg(format!("rustc --edition 2024 /tmp/{filename}.rs -o /tmp/{filename} && /tmp/{filename}"))
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if !output.status.success() {
+        panic!("Mixin Unsuccessful:\nstdout:\n{stdout}\n\nstderr:\n{stderr}");
+    }
+    assert_eq!(stdout, expected_stdout);
+}
+
+fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
+    let file = syn::parse_file(mixins).unwrap();
+    let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);
+    let mixin_file = match ParsedMixinFile::parse_from_file(file) {
+        Ok(x) => x,
+        Err(e) => panic!("{e}"),
+    };
+    let file = mixin_file.apply(source_file).unwrap().file;
+    run_file(file, filename!(), expected_output);
+}
+
 #[test]
-fn inject_at_head() {
-    let file = syn::parse_file(
-        r#"
+fn inject_at_function_head() {
+    try_apply_mixin(r#"
 #![mixin(dep)]
 
 #[inject(function = "main", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
-"#,
-    )
-    .unwrap();
-
-    let source_file = SimpleFakePathLookup::new(
-        parse_quote!(dep),
-        r#"
+"#, r#"
 fn main() {
     println!("Hello, world!");
 }
 "#,
-    );
+"Injected!!!\nHello, world!\n");
+}
 
-    let mixin_file = match ParsedMixinFile::parse_from_file(file) {
-        Ok(x) => x,
-        Err(e) => panic!("{e}"),
-    };
+#[test]
+fn inject_at_static_method_head() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
 
-    mixin_file.apply(source_file).unwrap();
+#[inject(function = "Foo::bar", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+
+struct Foo;
+
+impl Foo {
+    fn bar() {
+        println!("Hello, world!");
+    }
+}
+
+fn main() {
+    Foo::bar();
+}
+"#,
+"Injected!!!\nHello, world!\n");
 }

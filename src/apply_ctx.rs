@@ -25,7 +25,7 @@ impl<P: PathLookup> ApplyCtx<P> {
     }
 
     #[must_use]
-    pub fn finish(mut self) -> Result<(), P::Error> {
+    pub fn finish(mut self) -> Result<P, P::Error> {
         for (path, mixin) in self.mixins {
             let mixins_module = ItemMod {
                 attrs: vec![],
@@ -39,6 +39,6 @@ impl<P: PathLookup> ApplyCtx<P> {
             self.path_lookup.insert_item_at_path(path, Item::Mod(mixins_module))?;
         }
         self.path_lookup.save_files()?;
-        Ok(())
+        Ok(self.path_lookup)
     }
 }
