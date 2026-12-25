@@ -1,13 +1,14 @@
 use itertools::Either;
+use mixin_core::PathExt;
+use mixin_core::TypePathSegment;
 use mixin_core::file::ParsedMixinFile;
-use mixin_core::path::PathExt;
+use mixin_core::{Path, PathSegment};
 use mixin_core::path_lookup::PathLookup;
 use syn::File;
 use syn::Item;
-use syn::Path;
 use syn::PathArguments;
-use syn::PathSegment;
 use syn::Type;
+use syn::TypePath;
 use syn::parse_quote;
 
 pub struct SimpleFakePathLookup {
@@ -77,44 +78,34 @@ impl PathLookup for SimpleFakePathLookup {
     }
 }
 
-/// Disclaimer: Multiple items can match a segment
+/// Note: Multiple items can match a segment
 pub fn segment_matches_item(segment: &PathSegment, item: &Item) -> bool {
-    match item {
-        Item::Const(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Enum(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::ExternCrate(x) => {
-            x.ident == segment.ident && segment.arguments == PathArguments::None
-        }
-        Item::Fn(x) => x.sig.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::ForeignMod(_) => false, // *barely* not necessary for #[accessible] :)
-        Item::Impl(x) => {
-            // nightmare because impls can come in anywhere for a type.
-            assert!(x.trait_.is_none(), "Cannot index paths for a trait impl.");
-            let Type::Path(path) = x.self_ty.as_ref() else {
-                panic!("Cannot index paths for non-path impl blocks.")
-            };
+    use Item as I;
+    use PathSegment as S;
+    use syn::PathSegment as sS;
+    use PathArguments as A;
 
-            // yes this causes errors in situations like:
-            // struct Foo;
-            //
-            // mod inner {
-            //     struct Foo;
-            //
-            //     impl super::Foo {
-            //     }
-            // }
-            // but these are the non-same-depth impl problems.
-            path.path.segments.len() == 1 && path.path.segments.first() == Some(segment)
+    match item {
+        I::Const(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Enum(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::ExternCrate(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Mod(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Static(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Struct(x) if let S::Typical(sS { ident, arguments: _ }) = segment => &x.ident == ident,
+        I::Trait(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Fn(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.sig.ident == ident,
+        I::ForeignMod(_) => false, // *barely* not necessary for #[accessible] :)
+        I::Impl(x) => match (x.trait_.as_ref(), segment) {
+            (Some((item_trait, _)), S::Type(TypePathSegment { type_: path_type, trait_: Some(path_trait), .. })) => item_trait.ends_with(&path_trait) && &x.self_ty == path_type,
+            (None, S::Typical(struct_)) => Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: std::iter::once(struct_.clone()).collect() } }) == *x.self_ty,
+            (None, S::Type(TypePathSegment { type_, as_token: None, .. })) => &x.self_ty == type_,
+            _ => false,
         }
-        Item::Macro(_) => false, // ? consider
-        Item::Mod(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Static(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Struct(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Trait(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::TraitAlias(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Type(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Union(x) => x.ident == segment.ident && segment.arguments == PathArguments::None,
-        Item::Use(_) => false, // yeah no use path resolution, intentional choice.
+        I::Macro(_) => false, // ? consider
+        I::TraitAlias(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Type(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Union(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
+        I::Use(_) => false, // yeah no use path resolution, intentional choice.
         _ => false,
     }
 }
@@ -171,7 +162,7 @@ pub fn item_for_path_within_file(path: Path, file: &mut File) -> Option<&mut Ite
 }
 
 pub fn item_for_path_within_file0<'a>(
-    path: &[syn::PathSegment],
+    path: &[PathSegment],
     item: &'a mut Item,
 ) -> Option<&'a mut Item> {
     let Some((segment, path)) = path.split_first() else {

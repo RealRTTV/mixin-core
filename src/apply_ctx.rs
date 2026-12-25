@@ -5,7 +5,7 @@ use syn::ItemMod;
 use syn::Token;
 use syn::token::Brace;
 
-use crate::path::Path;
+use crate::Path;
 use crate::path_lookup::PathLookup;
 
 pub struct ApplyCtx<P: PathLookup> {

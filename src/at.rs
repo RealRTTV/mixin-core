@@ -2,11 +2,11 @@ use serde::Deserialize;
 use serde::Deserializer;
 use syn::Item;
 
+use crate::PathExt;
 use crate::apply_ctx::ApplyCtx;
 use crate::at::err::AtError;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::err::ApplyInjectorError;
-use crate::path::PathExt;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -135,6 +135,6 @@ pub mod err {
     #[derive(Debug, Error)]
     pub enum AtError {
         #[error("Cannot locate target item `{}`", .0.to_token_stream())]
-        CannotLocateTarget(syn::Path),
+        CannotLocateTarget(crate::Path),
     }
 }

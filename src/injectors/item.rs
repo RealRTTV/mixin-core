@@ -38,7 +38,7 @@ pub trait InjectorItemTrait {
     fn at(&self) -> &At;
 
     #[must_use]
-    fn functions(&self) -> &[syn::Path];
+    fn functions(&self) -> &[crate::Path];
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
@@ -119,7 +119,7 @@ impl InjectorItem {
     }
 
     #[must_use]
-    pub fn functions(&self) -> &[syn::Path] {
+    pub fn functions(&self) -> &[crate::Path] {
         match self {
             InjectorItem::Inject(x) => x.functions(),
         }

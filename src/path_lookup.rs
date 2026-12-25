@@ -16,7 +16,7 @@ pub trait PathLookup {
     /// ```
     ///
     /// Will fail if the path
-    fn item_at_path(&mut self, path: syn::Path) -> Result<&mut syn::Item, Self::Error>;
+    fn item_at_path(&mut self, path: crate::Path) -> Result<&mut syn::Item, Self::Error>;
 
     /// Opens a path in the lookup's storage, returning an iterator of the siblings to an item (including the item itself)
     ///
@@ -38,7 +38,7 @@ pub trait PathLookup {
     /// ```
     fn children_items_at_path(
         &mut self,
-        path: syn::Path,
+        path: crate::Path,
     ) -> Result<impl Iterator<Item = &mut syn::Item>, Self::Error>;
 
     /// Opens a path in the lookup's storage, inserting an item at the end of it.
@@ -50,7 +50,7 @@ pub trait PathLookup {
     /// ```
     ///
     /// path_lookup.insert_item_at_path(parse_quote!(my_dependency), parse_quote!(fn bar() { ... }))?;
-    fn insert_item_at_path(&mut self, path: syn::Path, item: syn::Item) -> Result<(), Self::Error>;
+    fn insert_item_at_path(&mut self, path: crate::Path, item: syn::Item) -> Result<(), Self::Error>;
 
     fn save_files(&mut self) -> Result<(), Self::Error>;
 }

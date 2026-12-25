@@ -15,7 +15,7 @@ use crate::serde::from_tokens;
 #[derive(Debug, Clone)]
 pub struct InjectInjector {
     item_fn: syn::ItemFn,
-    target_functions: Vec<syn::Path>,
+    target_functions: Vec<crate::Path>,
     at: At,
     // failsoft: bool,
     priority: i32,
@@ -40,7 +40,7 @@ impl InjectorItemTrait for InjectInjector {
                 rename = "function",
                 deserialize_with = "crate::serde::deserialize_one_or_more_syn"
             )]
-            target_functions: Vec<syn::Path>,
+            target_functions: Vec<crate::Path>,
             #[serde(deserialize_with = "crate::at::deserialize_at")]
             at: At,
             // #[serde(default)]
@@ -72,7 +72,7 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[syn::Path] {
+    fn functions(&self) -> &[crate::Path] {
         &self.target_functions
     }
 
