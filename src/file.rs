@@ -1,16 +1,12 @@
-use serde::Deserialize;
-
 use crate::{
     apply_ctx::ApplyCtx,
     injectors::item::{InjectorItem, err::ParseInjectorError},
     path_lookup::PathLookup,
-    serde::from_tokens_or_inline,
 };
 
 #[derive(Debug, Clone)]
 pub struct ParsedMixinFile {
     target: syn::Path,
-    // priority: i32,
     // shadow_items: Vec<ShadowItem>,
     injector_items: Vec<InjectorItem>,
 }

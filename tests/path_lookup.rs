@@ -45,7 +45,12 @@ impl PathLookup for SimpleFakePathLookup {
             self.file.items.push(item);
         } else {
             let parent = item_for_path_within_file(path, &mut self.file).expect("Item did not exist");
-            todo!()
+            match parent {
+                Item::Mod(item_mod) => if let Some(content) = &mut item_mod.content {
+                    content.1.push(item)
+                },
+                _ => todo!(),
+            }
         }
         Ok(())
     }

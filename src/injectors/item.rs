@@ -3,7 +3,15 @@ use std::error::Error;
 use proc_macro2::TokenStream;
 use syn::{Attribute, Item, ItemFn, Meta, MetaList};
 
-use crate::{apply_ctx::ApplyCtx, at::At, injectors::{inject::InjectInjector, item::err::{ApplyInjectorError, ParseInjectorError}}, path_lookup::PathLookup};
+use crate::{
+    apply_ctx::ApplyCtx,
+    at::At,
+    injectors::{
+        inject::InjectInjector,
+        item::err::{ApplyInjectorError, ParseInjectorError},
+    },
+    path_lookup::PathLookup,
+};
 
 #[derive(Debug, Clone)]
 pub enum InjectorItem {
@@ -15,7 +23,12 @@ pub trait InjectorItemTrait {
 
     type ParseError: Error + Into<ParseInjectorError>;
 
-    fn parse_from_fn(item_fn: ItemFn, attribute_contents: TokenStream) -> Result<Self, Self::ParseError> where Self: Sized;
+    fn parse_from_fn(
+        item_fn: ItemFn,
+        attribute_contents: TokenStream,
+    ) -> Result<Self, Self::ParseError>
+    where
+        Self: Sized;
 
     #[must_use]
     fn priority(&self) -> i32;
@@ -42,11 +55,11 @@ impl InjectorItem {
                 } else {
                     todo!()
                 }
-            },
+            }
             _ => todo!(),
         })
     }
-    
+
     #[must_use]
     pub fn is_injector_attr(attr: &syn::Attribute) -> bool {
         if let Some(ident) = attr.meta.path().get_ident() {
@@ -57,15 +70,32 @@ impl InjectorItem {
     }
 
     fn parse_from_fn(item_fn: ItemFn) -> Result<Self, err::ParseInjectorError> {
-        let Attribute { meta: Meta::List(MetaList { path, tokens, .. }), .. } = item_fn.attrs.iter().find(|x| Self::is_injector_attr(x)).expect("No mixin attribute").clone() else { return Err(err::ParseInjectorError::NotAList) };
+        let Attribute {
+            meta: Meta::List(MetaList { path, tokens, .. }),
+            ..
+        } = item_fn
+            .attrs
+            .iter()
+            .find(|x| Self::is_injector_attr(x))
+            .expect("No mixin attribute")
+            .clone()
+        else {
+            return Err(err::ParseInjectorError::NotAList);
+        };
         let ident = path.get_ident().expect("Expected path to be an ident");
         Ok(match &*ident.to_string() {
-            InjectInjector::IDENT => InjectorItem::Inject(InjectInjector::parse_from_fn(item_fn, tokens).map_err(Into::<err::ParseInjectorError>::into)?),
+            InjectInjector::IDENT => InjectorItem::Inject(
+                InjectInjector::parse_from_fn(item_fn, tokens)
+                    .map_err(Into::<err::ParseInjectorError>::into)?,
+            ),
             injector => panic!("Encountered an unknown injector '{injector}'"),
         })
     }
 
-    pub fn inject<P: PathLookup>(self, ctx: &mut ApplyCtx<P>) -> Result<(), err::ApplyInjectorError> {
+    pub fn inject<P: PathLookup>(
+        self,
+        ctx: &mut ApplyCtx<P>,
+    ) -> Result<(), err::ApplyInjectorError> {
         let at = self.at().clone();
         at.inject(self, ctx)?;
         Ok(())
@@ -109,11 +139,11 @@ impl InjectorItem {
 }
 
 pub mod err {
-    use std::error::Error;
-
-use thiserror::Error;
-
-    use crate::{at::err::AtError, injectors::inject::err::{ApplyInjectError, ParseInjectError}};
+    use crate::{
+        at::err::AtError,
+        injectors::inject::err::{ApplyInjectError, ParseInjectError},
+    };
+    use thiserror::Error;
 
     #[derive(Debug, Error)]
     pub enum ParseInjectorError {

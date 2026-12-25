@@ -9,7 +9,7 @@ pub struct InjectInjector {
     item_fn: syn::ItemFn,
     target_functions: Vec<syn::Path>,
     at: At,
-    failsoft: bool,
+    // failsoft: bool,
     priority: i32,
 }
 
@@ -26,19 +26,19 @@ impl InjectorItemTrait for InjectInjector {
             target_functions: Vec<syn::Path>,
             #[serde(deserialize_with = "crate::at::deserialize_at")]
             at: At,
-            #[serde(default)]
-            failsoft: bool,
+            // #[serde(default)]
+            // failsoft: bool,
             #[serde(default)]
             priority: i32,
         }
 
-        let InjectAttribute { target_functions, at, failsoft, priority } = from_tokens(attribute_contents).map_err(ParseInjectError::InvalidAttribute)?;
+        let InjectAttribute { target_functions, at, /*failsoft, */priority } = from_tokens(attribute_contents).map_err(ParseInjectError::InvalidAttribute)?;
         
         Ok(Self {
             item_fn,
             target_functions,
             at,
-            failsoft,
+            // failsoft,
             priority,
         })
     }
