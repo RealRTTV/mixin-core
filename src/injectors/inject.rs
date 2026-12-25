@@ -7,7 +7,7 @@ use crate::{at::At, injectors::{inject::err::{ApplyInjectError, ParseInjectError
 #[derive(Debug, Clone)]
 pub struct InjectInjector {
     item_fn: syn::ItemFn,
-    target_functions: Vec<syn::Ident>,
+    target_functions: Vec<syn::Path>,
     at: At,
     failsoft: bool,
     priority: i32,
@@ -23,7 +23,7 @@ impl InjectorItemTrait for InjectInjector {
         #[serde(deny_unknown_fields)]
         struct InjectAttribute {
             #[serde(rename = "function", deserialize_with = "crate::serde::deserialize_one_or_more_syn")]
-            target_functions: Vec<syn::Ident>,
+            target_functions: Vec<syn::Path>,
             #[serde(deserialize_with = "crate::at::deserialize_at")]
             at: At,
             #[serde(default)]
@@ -51,7 +51,7 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[syn::Ident] {
+    fn functions(&self) -> &[syn::Path] {
         &self.target_functions
     }
 

@@ -3,7 +3,7 @@ use std::error::Error;
 use proc_macro2::TokenStream;
 use syn::{Attribute, Item, ItemFn, Meta, MetaList};
 
-use crate::{apply_ctx::ApplyCtx, at::At, injectors::{inject::InjectInjector, item::err::{ApplyInjectorError, ParseInjectorError}}};
+use crate::{apply_ctx::ApplyCtx, at::At, injectors::{inject::InjectInjector, item::err::{ApplyInjectorError, ParseInjectorError}}, path_lookup::PathLookup};
 
 #[derive(Debug, Clone)]
 pub enum InjectorItem {
@@ -24,7 +24,7 @@ pub trait InjectorItemTrait {
     fn at(&self) -> &At;
 
     #[must_use]
-    fn functions(&self) -> &[syn::Ident];
+    fn functions(&self) -> &[syn::Path];
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
@@ -65,7 +65,7 @@ impl InjectorItem {
         })
     }
 
-    pub fn inject(self, ctx: &mut ApplyCtx) -> Result<(), err::ApplyInjectorError> {
+    pub fn inject<P: PathLookup>(self, ctx: &mut ApplyCtx<P>) -> Result<(), err::ApplyInjectorError> {
         let at = self.at().clone();
         at.inject(self, ctx)?;
         Ok(())
@@ -88,7 +88,7 @@ impl InjectorItem {
     }
 
     #[must_use]
-    pub fn functions(&self) -> &[syn::Ident] {
+    pub fn functions(&self) -> &[syn::Path] {
         match self {
             InjectorItem::Inject(x) => x.functions(),
         }
@@ -109,7 +109,9 @@ impl InjectorItem {
 }
 
 pub mod err {
-    use thiserror::Error;
+    use std::error::Error;
+
+use thiserror::Error;
 
     use crate::{at::err::AtError, injectors::inject::err::{ApplyInjectError, ParseInjectError}};
 
@@ -127,5 +129,7 @@ pub mod err {
         At(#[from] AtError),
         #[error(transparent)]
         Inject(#[from] ApplyInjectError),
+        #[error("{0}")]
+        PathLookup(String),
     }
 }
