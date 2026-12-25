@@ -1,7 +1,11 @@
 use proc_macro2::Span;
 use quote::format_ident;
-use syn::{Item, ItemMod, Path, Token, token::Brace};
+use syn::Item;
+use syn::ItemMod;
+use syn::Token;
+use syn::token::Brace;
 
+use crate::path::Path;
 use crate::path_lookup::PathLookup;
 
 pub struct ApplyCtx<P: PathLookup> {
@@ -33,7 +37,7 @@ impl<P: PathLookup> ApplyCtx<P> {
                 semi: Some(Token![;](Span::call_site())),
             };
             self.path_lookup.insert_item_at_path(path, Item::Mod(mixins_module))?;
-        }        
+        }
         self.path_lookup.save_files()?;
         Ok(())
     }

@@ -1,11 +1,11 @@
 use std::marker::PhantomData;
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
-use serde::{
-    Deserializer,
-    de::{DeserializeOwned, Visitor},
-};
+use quote::format_ident;
+use quote::quote;
+use serde::Deserializer;
+use serde::de::DeserializeOwned;
+use serde::de::Visitor;
 
 pub fn from_tokens<T: DeserializeOwned>(
     tokens: impl Into<TokenStream>,

@@ -1,7 +1,13 @@
-use serde::{Deserialize, Deserializer};
-use syn::{Item, parse_quote};
+use serde::Deserialize;
+use serde::Deserializer;
+use syn::Item;
 
-use crate::{apply_ctx::ApplyCtx, at::err::AtError, injectors::item::{InjectorItem, err::ApplyInjectorError}, path_ext::PathExt, path_lookup::PathLookup};
+use crate::apply_ctx::ApplyCtx;
+use crate::at::err::AtError;
+use crate::injectors::item::InjectorItem;
+use crate::injectors::item::err::ApplyInjectorError;
+use crate::path::PathExt;
+use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(
@@ -43,7 +49,11 @@ pub struct AtInvokeAssign {
 }
 
 impl At {
-    pub fn inject<P: PathLookup>(self, injector: InjectorItem, ctx: &mut ApplyCtx<P>) -> Result<(), ApplyInjectorError> {
+    pub fn inject<P: PathLookup>(
+        self,
+        injector: InjectorItem,
+        ctx: &mut ApplyCtx<P>,
+    ) -> Result<(), ApplyInjectorError> {
         match self {
             At::Head(x) => x.inject(injector, ctx),
             At::Tail(x) => todo!(),
@@ -55,13 +65,26 @@ impl At {
 }
 
 impl AtHead {
-    fn inject<P: PathLookup>(self, injector: InjectorItem, ctx: &mut ApplyCtx<P>) -> Result<(), ApplyInjectorError> {
+    fn inject<P: PathLookup>(
+        self,
+        injector: InjectorItem,
+        ctx: &mut ApplyCtx<P>,
+    ) -> Result<(), ApplyInjectorError> {
         for function_name in injector.functions().into_iter().cloned() {
-            let Item::Fn(item_fn) = ctx.path_lookup.item_at_path(ctx.path_prefix.clone().concat(function_name.clone()))
+            let Item::Fn(item_fn) = ctx
+                .path_lookup
+                .item_at_path(ctx.path_prefix.clone().concat(function_name.clone()))
                 .map_err(|e| ApplyInjectorError::PathLookup(e.to_string()))?
-            else { return Err(ApplyInjectorError::At(AtError::CannotLocateTarget(function_name.clone()))) };
+            else {
+                return Err(ApplyInjectorError::At(AtError::CannotLocateTarget(
+                    function_name.clone(),
+                )));
+            };
             injector.inject_at_head(item_fn)?;
-            ctx.mixins.push((function_name.parent().expect("Function name was not empty"), Item::Fn(injector.clone().into_injector_fn())));
+            ctx.mixins.push((
+                function_name.parent().expect("Function name was not empty"),
+                Item::Fn(injector.clone().into_injector_fn()),
+            ));
         }
         Ok(())
     }
@@ -106,8 +129,8 @@ pub fn deserialize_at<'de, D: Deserializer<'de>>(deserializer: D) -> Result<At, 
 }
 
 pub mod err {
-    use thiserror::Error;
     use quote::ToTokens;
+    use thiserror::Error;
 
     #[derive(Debug, Error)]
     pub enum AtError {

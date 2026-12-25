@@ -1,26 +1,33 @@
-use syn::{Token, punctuated::Punctuated};
+use derive_syn_parse::Parse;
+use syn::Token;
+use syn::punctuated::Punctuated;
 
-pub trait PathExt {
-    #[must_use]
-    fn starts_with(&self, prefix: &Self) -> bool;
-
-    #[must_use]
-    fn strip_prefix(self, prefix: &Self) -> Self;
-
-    #[must_use]
-    fn parent(self) -> Option<Self>
-    where
-        Self: Sized;
-
-    /// `::` or ``.
-    #[must_use]
-    fn is_empty(&self) -> bool;
-
-    #[must_use]
-    fn concat(self, other: Self) -> Self;
+#[derive(Debug, Clone, PartialEq, Parse)]
+pub struct Path {
+    pub leading_colon: Option<syn::Token![::]>,
+    #[call(Punctuated::parse_terminated)]
+    pub segments: Punctuated<PathSegment, syn::Token![::]>,
 }
 
-impl PathExt for syn::Path {
+#[derive(Debug, Clone, PartialEq, Parse)]
+pub enum PathSegment {
+    #[peek(Token![<], name = "<Foo as Bar>")]
+    Impl(ImplPathSegment),
+    #[peek(syn::Ident, name = "Foo")]
+    Typical(syn::PathSegment),
+}
+
+#[derive(Debug, Clone, PartialEq, Parse)]
+pub struct ImplPathSegment {
+    pub lt: Token![<],
+    pub type_: syn::PathSegment,
+    pub as_token: Token![as],
+    pub trait_: syn::PathSegment,
+    pub gt: Token![>],
+}
+
+impl Path {
+    #[must_use]
     fn starts_with(&self, prefix: &Self) -> bool {
         self.segments.len() >= prefix.segments.len()
             && self
@@ -30,6 +37,7 @@ impl PathExt for syn::Path {
                 .all(|(a, b)| a == b)
     }
 
+    #[must_use]
     fn strip_prefix(self, prefix: &Self) -> Self {
         if !self.starts_with(prefix) {
             return self;
@@ -45,6 +53,7 @@ impl PathExt for syn::Path {
         }
     }
 
+    #[must_use]
     fn parent(mut self) -> Option<Self>
     where
         Self: Sized,
@@ -52,10 +61,12 @@ impl PathExt for syn::Path {
         self.segments.pop().map(|_| self)
     }
 
+    #[must_use]
     fn is_empty(&self) -> bool {
         self.segments.is_empty()
     }
 
+    #[must_use]
     fn concat(mut self, other: Self) -> Self {
         self.segments.extend(other.segments);
         self

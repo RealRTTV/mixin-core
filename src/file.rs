@@ -1,12 +1,12 @@
-use crate::{
-    apply_ctx::ApplyCtx,
-    injectors::item::{InjectorItem, err::ParseInjectorError},
-    path_lookup::PathLookup,
-};
+use crate::apply_ctx::ApplyCtx;
+use crate::injectors::item::InjectorItem;
+use crate::injectors::item::err::ParseInjectorError;
+use crate::path::Path;
+use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
 pub struct ParsedMixinFile {
-    target: syn::Path,
+    target: Path,
     // shadow_items: Vec<ShadowItem>,
     injector_items: Vec<InjectorItem>,
 }
@@ -51,7 +51,8 @@ impl ParsedMixinFile {
 }
 
 mod err {
-    use crate::injectors::item::err::{ApplyInjectorError, ParseInjectorError};
+    use crate::injectors::item::err::ApplyInjectorError;
+    use crate::injectors::item::err::ParseInjectorError;
     use thiserror::Error;
 
     #[derive(Debug, Error)]
@@ -60,12 +61,6 @@ mod err {
         NoAttribute,
         #[error("Invalid #![mixin(..)] attribute: {0}")]
         InvalidAttribute(syn::Error),
-        #[error(transparent)]
-        Injector(#[from] ParseInjectorError),
-    }
-
-    #[derive(Debug, Error)]
-    pub enum ParseMixinFileItemError {
         #[error(transparent)]
         Injector(#[from] ParseInjectorError),
     }

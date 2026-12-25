@@ -1,17 +1,18 @@
 use std::error::Error;
 
 use proc_macro2::TokenStream;
-use syn::{Attribute, Item, ItemFn, Meta, MetaList};
+use syn::Attribute;
+use syn::Item;
+use syn::ItemFn;
+use syn::Meta;
+use syn::MetaList;
 
-use crate::{
-    apply_ctx::ApplyCtx,
-    at::At,
-    injectors::{
-        inject::InjectInjector,
-        item::err::{ApplyInjectorError, ParseInjectorError},
-    },
-    path_lookup::PathLookup,
-};
+use crate::apply_ctx::ApplyCtx;
+use crate::at::At;
+use crate::injectors::inject::InjectInjector;
+use crate::injectors::item::err::ApplyInjectorError;
+use crate::injectors::item::err::ParseInjectorError;
+use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
 pub enum InjectorItem {
@@ -139,10 +140,9 @@ impl InjectorItem {
 }
 
 pub mod err {
-    use crate::{
-        at::err::AtError,
-        injectors::inject::err::{ApplyInjectError, ParseInjectError},
-    };
+    use crate::at::err::AtError;
+    use crate::injectors::inject::err::ApplyInjectError;
+    use crate::injectors::inject::err::ParseInjectError;
     use thiserror::Error;
 
     #[derive(Debug, Error)]
