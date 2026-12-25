@@ -42,6 +42,7 @@ impl PathLookup for SimpleFakePathLookup {
         }
 
         let remaining = path.strip_prefix(&self.base_path);
+        dbg!(&remaining);
         Ok(item_for_path_within_file(remaining, &mut self.file).expect("Item did not exist"))
     }
 
@@ -99,12 +100,12 @@ pub fn segment_matches_item(segment: &PathSegment, item: &Item) -> bool {
         I::Trait(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
         I::Fn(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.sig.ident == ident,
         I::ForeignMod(_) => false, // *barely* not necessary for #[accessible] :)
-        I::Impl(x) => match (x.trait_.as_ref(), segment) {
+        I::Impl(x) => { dbg(&x); match (x.trait_.as_ref(), segment) {
             (Some((item_trait, _)), S::Type(TypePathSegment { type_: path_type, trait_: Some(path_trait), .. })) => item_trait.ends_with(&path_trait) && &x.self_ty == path_type,
             (None, S::Typical(struct_)) => Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: std::iter::once(struct_.clone()).collect() } }) == *x.self_ty,
             (None, S::Type(TypePathSegment { type_, as_token: None, .. })) => &x.self_ty == type_,
             _ => false,
-        }
+        } }
         I::Macro(_) => false, // ? consider
         I::TraitAlias(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
         I::Type(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => &x.ident == ident,
@@ -204,7 +205,7 @@ fn run_file(file: syn::File, filename: &str, expected_stdout: &str) {
     assert_eq!(stdout, expected_stdout);
 }
 
-fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
+pub fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
     let file = syn::parse_file(mixins).unwrap();
     let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);
     let mixin_file = match ParsedMixinFile::parse_from_file(file) {
@@ -213,47 +214,4 @@ fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
     };
     let file = mixin_file.apply(source_file).unwrap().file;
     run_file(file, filename!(), expected_output);
-}
-
-#[test]
-fn inject_at_function_head() {
-    try_apply_mixin(r#"
-#![mixin(dep)]
-
-#[inject(function = "main", at = "HEAD")]
-fn at_head() {
-    println!("Injected!!!");
-}
-"#, r#"
-fn main() {
-    println!("Hello, world!");
-}
-"#,
-"Injected!!!\nHello, world!\n");
-}
-
-#[test]
-fn inject_at_static_method_head() {
-    try_apply_mixin(r#"
-#![mixin(dep)]
-
-#[inject(function = "Foo::bar", at = "HEAD")]
-fn at_head() {
-    println!("Injected!!!");
-}
-"#, r#"
-
-struct Foo;
-
-impl Foo {
-    fn bar() {
-        println!("Hello, world!");
-    }
-}
-
-fn main() {
-    Foo::bar();
-}
-"#,
-"Injected!!!\nHello, world!\n");
 }
