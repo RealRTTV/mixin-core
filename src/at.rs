@@ -37,18 +37,10 @@ pub struct AtReturn {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct AtInvoke {
-    #[serde(deserialize_with = "crate::serde::deserialize_one_syn")]
-    target: syn::Ident,
-    ordinal: Option<usize>,
-}
+pub struct AtInvoke(PathWithOrdinal);
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct AtInvokeAssign {
-    #[serde(deserialize_with = "crate::serde::deserialize_one_syn")]
-    target: syn::Ident,
-    ordinal: Option<usize>,
-}
+pub struct AtInvokeAssign(PathWithOrdinal);
 
 impl At {
     pub fn inject<P: PathLookup>(

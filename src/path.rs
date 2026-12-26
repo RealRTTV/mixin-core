@@ -142,7 +142,7 @@ impl<'de> Deserialize<'de> for PathWithOrdinal {
         #[serde(untagged, deny_unknown_fields)]
         enum Either {
             Expanded {
-                #[serde(deserialize_with = "crate::serde::deserialize_one_syn")]
+                #[serde(deserialize_with = "crate::serde::deserialize_one_syn", alias = "target")]
                 path: crate::Path,
                 #[serde(default)]
                 ordinal: usize,
