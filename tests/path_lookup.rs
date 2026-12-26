@@ -4,10 +4,13 @@ use base64::prelude::*;
 use itertools::Either;
 use mixin_core::Path;
 use mixin_core::PathExt;
+use mixin_core::PathWithOrdinal;
 use mixin_core::file::ParsedMixinFile;
+use mixin_core::path_lookup::AdditionalItemInfo;
 use mixin_core::path_lookup::PathLookup;
 use mixin_core::path_lookup::item_for_path_within_file;
 use mixin_core::path_lookup::iter_children_mut;
+use quote::ToTokens;
 use syn::File;
 use syn::Item;
 use syn::Stmt;
@@ -29,45 +32,88 @@ impl SimpleFakePathLookup {
 impl PathLookup for SimpleFakePathLookup {
     type Error = !;
 
-    fn item_at_path(&mut self, path: Path) -> Result<&mut Item, Self::Error> {
-        if !path.starts_with(&self.base_path) {
+    fn item_at_path(
+        &mut self,
+        mut path: PathWithOrdinal,
+    ) -> Result<(&mut Item, AdditionalItemInfo), Self::Error> {
+        if !path.path.starts_with(&self.base_path) {
             let base_path = &self.base_path;
             panic!(
                 "Unknown path `{}`, expected something starting with `{}`",
-                quote::quote!(#path),
-                quote::quote!(#base_path)
+                path.path.to_token_stream(),
+                base_path.to_token_stream()
             );
         }
 
-        let remaining = path.strip_prefix(&self.base_path);
-        Ok(item_for_path_within_file(remaining, &mut self.file).expect("Item did not exist"))
+        path.path = path.path.strip_prefix(&self.base_path);
+
+        let (item, parent_ordinal) =
+            item_for_path_within_file(path.clone(), &mut self.file).expect("Item did not exist");
+        Ok((
+            item,
+            AdditionalItemInfo {
+                parent_path: PathWithOrdinal {
+                    path: self
+                        .base_path
+                        .clone()
+                        .concat(path.path.parent().expect("path was non-empty")),
+                    ordinal: parent_ordinal,
+                },
+            },
+        ))
     }
 
     fn children_items_at_path(
         &mut self,
-        path: Path,
+        mut path: PathWithOrdinal,
     ) -> Result<impl Iterator<Item = &mut Item>, Self::Error> {
-        if path.is_empty() {
+        if !path.path.starts_with(&self.base_path) {
+            let base_path = &self.base_path;
+            panic!(
+                "Unknown path `{}`, expected something starting with `{}`",
+                path,
+                base_path.to_token_stream()
+            );
+        }
+
+        path.path = path.path.strip_prefix(&self.base_path);
+
+        if path.path.is_empty() {
             Ok(iter_children_mut(Either::Right(&mut self.file)))
         } else {
-            let parent =
+            let (item, _) =
                 item_for_path_within_file(path, &mut self.file).expect("Item did not exist");
-            Ok(iter_children_mut(Either::Left(parent)))
+            Ok(iter_children_mut(Either::Left(item)))
         }
     }
 
-    fn insert_item_at_path(&mut self, path: Path, item: Item) -> Result<(), Self::Error> {
-        if path.is_empty() {
+    fn insert_item_at_path(
+        &mut self,
+        mut path: PathWithOrdinal,
+        item: Item,
+    ) -> Result<(), Self::Error> {
+        if !path.path.starts_with(&self.base_path) {
+            let base_path = &self.base_path;
+            panic!(
+                "Unknown path `{}`, expected something starting with `{}`",
+                path,
+                base_path.to_token_stream()
+            );
+        }
+
+        path.path = path.path.strip_prefix(&self.base_path);
+
+        if path.path.is_empty() {
             self.file.items.push(item);
         } else {
-            let parent =
+            let (parent, _) =
                 item_for_path_within_file(path, &mut self.file).expect("Item did not exist");
             match parent {
                 Item::Mod(item_mod) => {
                     if let Some(content) = &mut item_mod.content {
                         content.1.push(item);
                     }
-                },
+                }
                 Item::Fn(item_fn) => item_fn.block.stmts.insert(0, Stmt::Item(item)),
                 _ => todo!(),
             }

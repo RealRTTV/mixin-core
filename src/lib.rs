@@ -12,5 +12,7 @@ pub mod serde;
 pub use path::*;
 
 // todo: make the `__mixin` mod name have a dynamic integer suffix (ex: `__mixin_11`) to not conflict
-// todo: use a fake `dep::<Foo as Bar>::baz` path format to indicate impl for traits. (with _ infer on the types for easier matching)
+// todo: make custom `matches` fn with infer on the types like a::b::<Foo as Bar<_>> for easier matching
 // todo: impl the todo!() missing stuff
+// todo: make AnyItem type to handle any item from anywhere
+// todo: change the PathWithOrdinal ordinal to have a None variant with a fail on error for multiple matches

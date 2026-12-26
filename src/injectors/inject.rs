@@ -11,11 +11,13 @@ use crate::injectors::inject::err::ParseInjectError;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::InjectorItemTrait;
 use crate::serde::from_tokens;
+use crate::PathWithOrdinal;
 
 #[derive(Debug, Clone)]
 pub struct InjectInjector {
     item_fn: syn::ItemFn,
-    target_functions: Vec<crate::Path>,
+    
+    target_functions: Vec<PathWithOrdinal>,
     at: At,
     // failsoft: bool,
     priority: i32,
@@ -38,10 +40,9 @@ impl InjectorItemTrait for InjectInjector {
         struct InjectAttribute {
             #[serde(
                 rename = "function",
-                deserialize_with = "crate::serde::deserialize_one_or_more_syn"
+                deserialize_with = "crate::serde::deserialize_seq_or_singleton"
             )]
-            target_functions: Vec<crate::Path>,
-            #[serde(deserialize_with = "crate::at::deserialize_at")]
+            target_functions: Vec<PathWithOrdinal>,
             at: At,
             // #[serde(default)]
             // failsoft: bool,
@@ -72,7 +73,7 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[crate::Path] {
+    fn functions(&self) -> &[PathWithOrdinal] {
         &self.target_functions
     }
 

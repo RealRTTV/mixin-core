@@ -13,6 +13,7 @@ use crate::injectors::inject::InjectInjector;
 use crate::injectors::item::err::ApplyInjectorError;
 use crate::injectors::item::err::ParseInjectorError;
 use crate::path_lookup::PathLookup;
+use crate::PathWithOrdinal;
 
 #[derive(Debug, Clone)]
 pub enum InjectorItem {
@@ -38,7 +39,7 @@ pub trait InjectorItemTrait {
     fn at(&self) -> &At;
 
     #[must_use]
-    fn functions(&self) -> &[crate::Path];
+    fn functions(&self) -> &[PathWithOrdinal];
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
@@ -119,7 +120,7 @@ impl InjectorItem {
     }
 
     #[must_use]
-    pub fn functions(&self) -> &[crate::Path] {
+    pub fn functions(&self) -> &[PathWithOrdinal] {
         match self {
             InjectorItem::Inject(x) => x.functions(),
         }
@@ -159,7 +160,9 @@ pub mod err {
         At(#[from] AtError),
         #[error(transparent)]
         Inject(#[from] ApplyInjectError),
-        #[error("{0}")]
-        PathLookup(String),
+        #[error("Failed to lookup: {0}")]
+        Lookup(String),
+        #[error("Failed to insert mixin: {0}")]
+        Insert(String),
     }
 }

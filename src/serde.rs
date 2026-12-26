@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use proc_macro2::TokenStream;
 use quote::format_ident;
 use quote::quote;
+use serde::Deserialize;
 use serde::Deserializer;
 use serde::de::DeserializeOwned;
 use serde::de::Visitor;
@@ -69,7 +70,7 @@ pub fn deserialize_one_or_more_syn<'de, D: Deserializer<'de>, T: syn::parse::Par
 pub fn deserialize_one_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
     deserializer: D,
 ) -> Result<T, D::Error> {
-    struct OneVisitor<T>(PhantomData<T>);
+    struct OneVisitor<T: syn::parse::Parse>(PhantomData<T>);
 
     impl<'de2, T: syn::parse::Parse> Visitor<'de2> for OneVisitor<T> {
         type Value = T;
@@ -87,4 +88,18 @@ pub fn deserialize_one_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
     }
 
     deserializer.deserialize_string(OneVisitor::<T>(PhantomData))
+}
+
+pub fn deserialize_seq_or_singleton<'de, D: Deserializer<'de>, T: DeserializeOwned>(deserializer: D) -> Result<Vec<T>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged, bound = "T: DeserializeOwned")]
+    enum Untagged<T: DeserializeOwned> {
+        Seq(Vec<T>),
+        Singleton(T),
+    }
+
+    Ok(match Untagged::deserialize(deserializer)? {
+        Untagged::Seq(items) => items,
+        Untagged::Singleton(item) => vec![item],
+    })
 }
