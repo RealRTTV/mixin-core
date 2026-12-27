@@ -1,20 +1,10 @@
-use core::fmt::Display;
-
 use derive_quote_to_tokens::ToTokens;
 use derive_syn_parse::Parse;
-use quote::ToTokens;
-use serde::Deserialize;
 use syn::Token;
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
 use syn::token::PathSep;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PathWithOrdinal {
-    pub path: Path,
-    pub ordinal: usize,
-}
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
 pub struct Path {
@@ -75,10 +65,8 @@ fn parse_regular_path_segment(input: ParseStream) -> syn::Result<syn::PathSegmen
         input.parse()?
     };
 
-    if input.peek(Token![<])
-        && !input.peek(Token![<=])
-        && !input.peek(Token![<<=])
-        // || input.peek(Token![::]) && input.peek3(Token![<]) // removed
+    if input.peek(Token![<]) && !input.peek(Token![<=]) && !input.peek(Token![<<=])
+    // || input.peek(Token![::]) && input.peek3(Token![<]) // removed
     {
         Ok(syn::PathSegment {
             ident,
@@ -189,42 +177,3 @@ macro_rules! impl_path_ext {
 
 impl_path_ext!(Path);
 impl_path_ext!(syn::Path);
-
-impl<'de> Deserialize<'de> for PathWithOrdinal {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        #[derive(Deserialize)]
-        #[serde(untagged, deny_unknown_fields)]
-        enum Either {
-            Expanded {
-                #[serde(
-                    deserialize_with = "crate::serde::deserialize_one_syn",
-                    alias = "target"
-                )]
-                path: crate::Path,
-                #[serde(default)]
-                ordinal: usize,
-            },
-            Inline(#[serde(deserialize_with = "crate::serde::deserialize_one_syn")] crate::Path),
-        }
-
-        impl From<Either> for PathWithOrdinal {
-            fn from(value: Either) -> Self {
-                match value {
-                    Either::Expanded { path, ordinal } => Self { path, ordinal },
-                    Either::Inline(path) => Self { path, ordinal: 0 },
-                }
-            }
-        }
-
-        Ok(Either::deserialize(deserializer)?.into())
-    }
-}
-
-impl Display for PathWithOrdinal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} (#{})", self.path.to_token_stream(), self.ordinal)
-    }
-}

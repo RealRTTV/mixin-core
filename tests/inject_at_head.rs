@@ -144,3 +144,30 @@ fn main() {
 "#,
 "Injected!!!\nHello, world!\n");
 }
+
+#[test]
+#[should_panic]
+fn inject_without_ordinal() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "main::inner", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+fn main() {
+    {
+        fn inner() -> &'static str {
+            "Hello, world!"
+        }
+    }
+    {
+        fn inner() -> &'static str {
+            "Hello, world!"
+        }
+    }
+}
+"#,
+"Hello, world!\n");
+}

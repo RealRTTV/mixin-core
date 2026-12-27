@@ -90,7 +90,9 @@ pub fn deserialize_one_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
     deserializer.deserialize_string(OneVisitor::<T>(PhantomData))
 }
 
-pub fn deserialize_seq_or_singleton<'de, D: Deserializer<'de>, T: DeserializeOwned>(deserializer: D) -> Result<Vec<T>, D::Error> {
+pub fn deserialize_seq_or_singleton<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    deserializer: D,
+) -> Result<Vec<T>, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged, bound = "T: DeserializeOwned")]
     enum Untagged<T: DeserializeOwned> {

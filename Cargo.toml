@@ -6,15 +6,16 @@ edition = "2024"
 [dependencies]
 proc-macro2 = "1.0"
 syn = { version = "3.0", features = ["parsing", "derive", "proc-macro", "clone-impls", "printing", "extra-traits"], default-featurs = false }
-prettyplease = "0.3"
 thiserror = "2.0"
 derive-syn-parse = "0.2"
 derive-quote-to-tokens = "0.1"
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
 toml = "1.2.3+spec-1.1.0"
 quote = "1.0"
 itertools = "0.16"
+gat-lending-iterator = "0.1"
 
 [dev-dependencies]
 base64 = "0.23"
+prettyplease = "0.3"
+rand = "0.10"

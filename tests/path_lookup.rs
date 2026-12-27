@@ -6,7 +6,6 @@ use base64::prelude::*;
 use itertools::Either;
 use mixin_core::Path;
 use mixin_core::PathExt;
-use mixin_core::PathWithOrdinal;
 use mixin_core::file::ParsedMixinFile;
 use mixin_core::path_lookup::AdditionalItemInfo;
 use mixin_core::path_lookup::PathLookup;
@@ -17,6 +16,7 @@ use syn::File;
 use syn::Item;
 use syn::Stmt;
 use syn::parse_quote;
+use thiserror::Error;
 
 pub struct SimpleFakePathLookup {
     base_path: Path,
@@ -31,85 +31,83 @@ impl SimpleFakePathLookup {
     }
 }
 
+#[derive(Debug, Error)]
+pub enum SimpleFakePathLookupError {
+    #[error("Unknown path `{}`, expected something starting with `{}`", .path.to_token_stream(), .base_path.to_token_stream())]
+    InvalidPrefix { path: Path, base_path: Path },
+    #[error("No item exists under {} (#{path_ordinal})", .path.to_token_stream())]
+    ItemDidNotExist { path: Path, path_ordinal: usize },
+    #[error("{0}")]
+    Custom(String),
+}
+
 impl PathLookup for SimpleFakePathLookup {
-    type Error = !;
+    type Error = SimpleFakePathLookupError;
 
     fn item_at_path(
         &mut self,
-        mut path: PathWithOrdinal,
+        mut path: Path,
+        path_ordinal: usize,
     ) -> Result<(&mut Item, AdditionalItemInfo), Self::Error> {
-        if !path.path.starts_with(&self.base_path) {
-            let base_path = &self.base_path;
-            panic!(
-                "Unknown path `{}`, expected something starting with `{}`",
-                path.path.to_token_stream(),
-                base_path.to_token_stream()
-            );
+        if !path.starts_with(&self.base_path) {
+            return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
         }
 
-        path.path = path.path.strip_prefix(&self.base_path);
+        path = path.strip_prefix(&self.base_path);
 
         let (item, parent_ordinal) =
-            item_for_path_within_file(path.clone(), &mut self.file).expect("Item did not exist");
+            item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
+                .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path: path.clone(), path_ordinal })?;
+
         Ok((
             item,
             AdditionalItemInfo {
-                parent_path: PathWithOrdinal {
-                    path: self
-                        .base_path
-                        .clone()
-                        .concat(path.path.parent().expect("path was non-empty")),
-                    ordinal: parent_ordinal,
-                },
+                parent_path: self
+                    .base_path
+                    .clone()
+                    .concat(path.parent().expect("path was non-empty")),
+                parent_path_ordinal: parent_ordinal,
             },
         ))
     }
 
     fn children_items_at_path(
         &mut self,
-        mut path: PathWithOrdinal,
+        mut path: Path,
+        path_ordinal: usize,
     ) -> Result<impl Iterator<Item = &mut Item>, Self::Error> {
-        if !path.path.starts_with(&self.base_path) {
-            let base_path = &self.base_path;
-            panic!(
-                "Unknown path `{}`, expected something starting with `{}`",
-                path,
-                base_path.to_token_stream()
-            );
+        if !path.starts_with(&self.base_path) {
+            return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
         }
 
-        path.path = path.path.strip_prefix(&self.base_path);
+        path = path.strip_prefix(&self.base_path);
 
-        if path.path.is_empty() {
+        if path.is_empty() {
             Ok(iter_children_mut(Either::Right(&mut self.file)))
         } else {
-            let (item, _) =
-                item_for_path_within_file(path, &mut self.file).expect("Item did not exist");
+            let (item, _) = item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
+                .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path: path, path_ordinal })?;
             Ok(iter_children_mut(Either::Left(item)))
         }
     }
 
     fn insert_item_at_path(
         &mut self,
-        mut path: PathWithOrdinal,
+        mut path: Path,
+        path_ordinal: usize,
         item: Item,
     ) -> Result<(), Self::Error> {
-        if !path.path.starts_with(&self.base_path) {
-            let base_path = &self.base_path;
-            panic!(
-                "Unknown path `{}`, expected something starting with `{}`",
-                path,
-                base_path.to_token_stream()
-            );
+        if !path.starts_with(&self.base_path) {
+            return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
         }
 
-        path.path = path.path.strip_prefix(&self.base_path);
+        path = path.strip_prefix(&self.base_path);
 
-        if path.path.is_empty() {
+        if path.is_empty() {
             self.file.items.push(item);
         } else {
-            let (parent, _) =
-                item_for_path_within_file(path, &mut self.file).expect("Item did not exist");
+            let (parent, _) = item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
+                .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path, path_ordinal })?;
             match parent {
                 Item::Mod(item_mod) => {
                     if let Some(content) = &mut item_mod.content {
@@ -127,18 +125,14 @@ impl PathLookup for SimpleFakePathLookup {
         println!("{}", prettyplease::unparse(&self.file));
         Ok(())
     }
+
+    fn custom_err(msg: impl std::fmt::Display) -> Self::Error {
+        SimpleFakePathLookupError::Custom(msg.to_string())
+    }
 }
 
-macro_rules! filename {
-    () => {
-        &format!(
-            "mixin-core-test-{}",
-            BASE64_STANDARD.encode(format!("{}-{}-{}", file!(), line!(), column!()))
-        )
-    };
-}
-
-fn run_file(file: syn::File, filename: &str, expected_stdout: &str) {
+fn run_file(file: syn::File, expected_stdout: &str) {
+    let filename = format!("mixin-core-test-{}", BASE64_URL_SAFE_NO_PAD.encode(&rand::random_iter::<u8>().take(12).collect::<Vec<_>>()));
     let file_contents = prettyplease::unparse(&file);
     std::fs::write(format!("/tmp/{filename}.rs"), file_contents).unwrap();
     let output = Command::new("/bin/bash")
@@ -159,10 +153,7 @@ fn run_file(file: syn::File, filename: &str, expected_stdout: &str) {
 pub fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
     let file = syn::parse_file(mixins).unwrap();
     let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);
-    let mixin_file = match ParsedMixinFile::parse_from_file(file) {
-        Ok(x) => x,
-        Err(e) => panic!("{e}"),
-    };
+    let mixin_file = ParsedMixinFile::parse_from_file(file).unwrap();
     let file = mixin_file.apply(source_file).unwrap().file;
-    run_file(file, filename!(), expected_output);
+    run_file(file, expected_output);
 }

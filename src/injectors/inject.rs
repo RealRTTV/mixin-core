@@ -5,19 +5,19 @@ use syn::ItemFn;
 use syn::Token;
 use syn::parse_quote;
 
-use crate::at::At;
+use crate::at::attr::At;
+use crate::at::target_item::TargetItem;
 use crate::injectors::inject::err::ApplyInjectError;
 use crate::injectors::inject::err::ParseInjectError;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::InjectorItemTrait;
 use crate::serde::from_tokens;
-use crate::PathWithOrdinal;
 
 #[derive(Debug, Clone)]
 pub struct InjectInjector {
     item_fn: syn::ItemFn,
-    
-    target_functions: Vec<PathWithOrdinal>,
+
+    target_functions: Vec<TargetItem>,
     at: At,
     // failsoft: bool,
     priority: i32,
@@ -42,7 +42,7 @@ impl InjectorItemTrait for InjectInjector {
                 rename = "function",
                 deserialize_with = "crate::serde::deserialize_seq_or_singleton"
             )]
-            target_functions: Vec<PathWithOrdinal>,
+            target_functions: Vec<TargetItem>,
             at: At,
             // #[serde(default)]
             // failsoft: bool,
@@ -73,7 +73,7 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[PathWithOrdinal] {
+    fn functions(&self) -> &[TargetItem] {
         &self.target_functions
     }
 

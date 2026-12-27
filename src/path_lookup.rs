@@ -1,3 +1,4 @@
+use core::fmt::Display;
 use std::error::Error;
 
 use itertools::Either;
@@ -10,16 +11,18 @@ use syn::Type;
 use syn::TypePath;
 
 use crate::PathSegment;
-use crate::PathWithOrdinal;
 use crate::TypePathSegment;
 use crate::matches::MatchesExt;
 
 pub struct AdditionalItemInfo {
-    pub parent_path: PathWithOrdinal,
+    pub parent_path: crate::Path,
+    pub parent_path_ordinal: usize,
 }
 
 pub trait PathLookup {
     type Error: Error;
+
+    fn custom_err(msg: impl Display) -> Self::Error;
 
     /// Opens a path in the lookup's storage, returning the item associated with that path.
     ///
@@ -36,7 +39,8 @@ pub trait PathLookup {
     /// Will fail if the path
     fn item_at_path(
         &mut self,
-        item: PathWithOrdinal,
+        path: crate::Path,
+        ordinal: usize,
     ) -> Result<(&mut syn::Item, AdditionalItemInfo), Self::Error>;
 
     /// Opens a path in the lookup's storage, returning an iterator of the siblings to an item (including the item itself)
@@ -59,7 +63,8 @@ pub trait PathLookup {
     /// ```
     fn children_items_at_path(
         &mut self,
-        path: crate::PathWithOrdinal,
+        path: crate::Path,
+        ordinal: usize,
     ) -> Result<impl Iterator<Item = &mut syn::Item>, Self::Error>;
 
     /// Opens a path in the lookup's storage, inserting an item at the end of it.
@@ -73,7 +78,8 @@ pub trait PathLookup {
     /// path_lookup.insert_item_at_path(parse_quote!(my_dependency), parse_quote!(fn bar() { ... }))?;
     fn insert_item_at_path(
         &mut self,
-        path: PathWithOrdinal,
+        path: crate::Path,
+        ordinal: usize,
         item: syn::Item,
     ) -> Result<(), Self::Error>;
 
@@ -256,9 +262,10 @@ pub fn iter_children_mut<'a>(
     }
 }
 
-/// (Item, parent_ordinal)
+/// fn(..) -> (item, parent_path_ordinal)
 pub fn item_for_path_within_file(
-    PathWithOrdinal { path, mut ordinal }: PathWithOrdinal,
+    path: crate::Path,
+    mut ordinal: usize,
     file: &mut File,
 ) -> Option<(&mut Item, usize)> {
     let segments_owned: Vec<PathSegment> = path.segments.into_iter().collect::<Vec<_>>();
@@ -307,6 +314,6 @@ pub fn item_for_path_within_file0<'a>(
     if rest.is_empty() {
         *parent_ordinal += 1;
     }
-    
+
     None
 }

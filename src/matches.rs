@@ -36,46 +36,50 @@ pub trait MatchesExt {
 impl MatchesExt for TypeArray {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.bracket_token == other.bracket_token
-        && self.elem.matches(&other.elem)
-        && self.len.matches(&other.len)
-        && self.semi_token == other.semi_token
+            && self.bracket_token == other.bracket_token
+            && self.elem.matches(&other.elem)
+            && self.len.matches(&other.len)
+            && self.semi_token == other.semi_token
     }
 }
 
 impl MatchesExt for TypeFnPtr {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.lifetimes.matches(&other.lifetimes)
-        && self.unsafety == other.unsafety
-        && self.abi == other.abi
-        && self.fn_token == other.fn_token
-        && self.paren_token == other.paren_token
-        && self.inputs.matches(&other.inputs)
-        && self.variadic == other.variadic
-        && self.output.matches(&other.output)
+            && self.lifetimes.matches(&other.lifetimes)
+            && self.unsafety == other.unsafety
+            && self.abi == other.abi
+            && self.fn_token == other.fn_token
+            && self.paren_token == other.paren_token
+            && self.inputs.matches(&other.inputs)
+            && self.variadic == other.variadic
+            && self.output.matches(&other.output)
     }
 }
 
 impl MatchesExt for TypeImplTrait {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.bounds == other.bounds
-        && self.impl_token == other.impl_token
+            && self.bounds == other.bounds
+            && self.impl_token == other.impl_token
     }
 }
 
 impl MatchesExt for TypePath {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.path.matches(&other.path)
-        && self.qself.matches(&other.qself)
+            && self.path.matches(&other.path)
+            && self.qself.matches(&other.qself)
     }
 }
 
 impl MatchesExt for Path {
     fn matches(&self, other: &Self) -> bool {
-        self.segments.iter().rev().zip(other.segments.iter().rev()).all(|(a, b)| a.matches(b))
+        self.segments
+            .iter()
+            .rev()
+            .zip(other.segments.iter().rev())
+            .all(|(a, b)| a.matches(b))
     }
 }
 
@@ -92,7 +96,9 @@ impl MatchesExt for PathSegment {
         match (&self.arguments, &other.arguments) {
             (PathArguments::None, PathArguments::None) => true,
             (PathArguments::AngleBracketed(a), PathArguments::AngleBracketed(b)) => a.matches(b),
-            (PathArguments::Parenthesized(a), PathArguments::Parenthesized(b)) => a.inputs.matches(&b.inputs) && a.output.matches(&b.output),
+            (PathArguments::Parenthesized(a), PathArguments::Parenthesized(b)) => {
+                a.inputs.matches(&b.inputs) && a.output.matches(&b.output)
+            }
             _ => false,
         }
     }
@@ -107,38 +113,35 @@ impl MatchesExt for QSelf {
 impl MatchesExt for TypePtr {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.elem.matches(&other.elem)
-        && self.mutability == other.mutability
+            && self.elem.matches(&other.elem)
+            && self.mutability == other.mutability
     }
 }
 
 impl MatchesExt for TypeReference {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.lifetime.matches(&other.lifetime)
-        && self.mutability == other.mutability
-        && self.elem.matches(&other.elem)
+            && self.lifetime.matches(&other.lifetime)
+            && self.mutability == other.mutability
+            && self.elem.matches(&other.elem)
     }
 }
 
 impl MatchesExt for TypeSlice {
     fn matches(&self, other: &Self) -> bool {
-        self.attrs == other.attrs
-        && self.elem.matches(&other.elem)
+        self.attrs == other.attrs && self.elem.matches(&other.elem)
     }
 }
 
 impl MatchesExt for TypeTraitObject {
     fn matches(&self, other: &Self) -> bool {
-        self.attrs == other.attrs
-        && self.bounds.matches(&other.bounds)
+        self.attrs == other.attrs && self.bounds.matches(&other.bounds)
     }
 }
 
 impl MatchesExt for TypeTuple {
     fn matches(&self, other: &Self) -> bool {
-        self.attrs == other.attrs
-        && self.elems.matches(&other.elems)
+        self.attrs == other.attrs && self.elems.matches(&other.elems)
     }
 }
 
@@ -186,9 +189,20 @@ impl MatchesExt for BoundLifetimes {
 impl MatchesExt for GenericParam {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (GenericParam::Lifetime(a), GenericParam::Lifetime(b)) => a.lifetime.matches(&b.lifetime),
-            (GenericParam::Type(a), GenericParam::Type(b)) => a.attrs == b.attrs && a.ident.matches(&b.ident) && a.bounds.matches(&b.bounds),
-            (GenericParam::Const(a), GenericParam::Const(b)) => a.attrs == b.attrs && a.ty.matches(&b.ty) && a.default.as_ref().zip(b.default.as_ref()).is_none_or(|((_, a), (_, b))| a.matches(b)),
+            (GenericParam::Lifetime(a), GenericParam::Lifetime(b)) => {
+                a.lifetime.matches(&b.lifetime)
+            }
+            (GenericParam::Type(a), GenericParam::Type(b)) => {
+                a.attrs == b.attrs && a.ident.matches(&b.ident) && a.bounds.matches(&b.bounds)
+            }
+            (GenericParam::Const(a), GenericParam::Const(b)) => {
+                a.attrs == b.attrs
+                    && a.ty.matches(&b.ty)
+                    && a.default
+                        .as_ref()
+                        .zip(b.default.as_ref())
+                        .is_none_or(|((_, a), (_, b))| a.matches(b))
+            }
             _ => false,
         }
     }
@@ -197,9 +211,16 @@ impl MatchesExt for GenericParam {
 impl MatchesExt for TypeParamBound {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (TypeParamBound::Trait(a), TypeParamBound::Trait(b)) => a.lifetimes.matches(&b.lifetimes) && a.maybe == b.maybe && a.path.matches(&b.path) && a.modifiers == b.modifiers,
+            (TypeParamBound::Trait(a), TypeParamBound::Trait(b)) => {
+                a.lifetimes.matches(&b.lifetimes)
+                    && a.maybe == b.maybe
+                    && a.path.matches(&b.path)
+                    && a.modifiers == b.modifiers
+            }
             (TypeParamBound::Lifetime(a), TypeParamBound::Lifetime(b)) => a.matches(b),
-            (TypeParamBound::PreciseCapture(a), TypeParamBound::PreciseCapture(b)) => a.params.matches(&b.params),
+            (TypeParamBound::PreciseCapture(a), TypeParamBound::PreciseCapture(b)) => {
+                a.params.matches(&b.params)
+            }
             (TypeParamBound::Verbatim(_), TypeParamBound::Verbatim(_)) => true,
             _ => false,
         }
@@ -238,11 +259,10 @@ impl MatchesExt for AngleBracketedGenericArguments {
 
 impl MatchesExt for AssocType {
     fn matches(&self, other: &Self) -> bool {
-        self.ident == "_" || (
-            self.ident.matches(&other.ident)
-            && self.generics.matches(&other.generics)
-            && self.ty.matches(&other.ty)
-        )
+        self.ident == "_"
+            || (self.ident.matches(&other.ident)
+                && self.generics.matches(&other.generics)
+                && self.ty.matches(&other.ty))
     }
 }
 
@@ -250,19 +270,18 @@ impl MatchesExt for AssocConst {
     fn matches(&self, other: &Self) -> bool {
         self.ident == "_" || {
             self.ident.matches(&other.ident)
-            && self.generics.matches(&other.generics)
-            && self.value.matches(&other.value)
+                && self.generics.matches(&other.generics)
+                && self.value.matches(&other.value)
         }
     }
 }
 
 impl MatchesExt for Constraint {
     fn matches(&self, other: &Self) -> bool {
-        self.ident == "_" || (
-            self.ident.matches(&other.ident)
-            && self.bounds.matches(&other.bounds)
-            && self.generics.matches(&other.generics)
-        )
+        self.ident == "_"
+            || (self.ident.matches(&other.ident)
+                && self.bounds.matches(&other.bounds)
+                && self.generics.matches(&other.generics))
     }
 }
 
@@ -275,15 +294,23 @@ impl MatchesExt for Ident {
 impl MatchesExt for NamedArg {
     fn matches(&self, other: &Self) -> bool {
         self.attrs == other.attrs
-        && self.name.as_ref().zip(self.name.as_ref()).is_none_or(|((a, _), (b, _))| a.matches(b))
-        && self.ty.matches(&other.ty)
+            && self
+                .name
+                .as_ref()
+                .zip(self.name.as_ref())
+                .is_none_or(|((a, _), (b, _))| a.matches(b))
+            && self.ty.matches(&other.ty)
     }
 }
 
 impl MatchesExt for ReturnType {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (ReturnType::Type(_, a), ReturnType::Default) if matches!(a.as_ref(), Type::Infer(_)) => true,
+            (ReturnType::Type(_, a), ReturnType::Default)
+                if matches!(a.as_ref(), Type::Infer(_)) =>
+            {
+                true
+            }
             (ReturnType::Default, ReturnType::Default) => true,
             (ReturnType::Type(_, a), ReturnType::Type(_, b)) => a.matches(b),
             _ => false,
@@ -293,14 +320,24 @@ impl MatchesExt for ReturnType {
 
 impl MatchesExt for crate::Path {
     fn matches(&self, other: &Self) -> bool {
-        self.segments.iter().rev().zip(other.segments.iter().rev()).all(|(a, b)| a.matches(b))
+        self.segments
+            .iter()
+            .rev()
+            .zip(other.segments.iter().rev())
+            .all(|(a, b)| a.matches(b))
     }
 }
 
 impl MatchesExt for crate::PathSegment {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (crate::PathSegment::Type(a), crate::PathSegment::Type(b)) => a.type_.matches(&b.type_) && a.trait_.as_deref().zip(b.trait_.as_deref()).is_none_or(|(a, b)| a.matches(b)),
+            (crate::PathSegment::Type(a), crate::PathSegment::Type(b)) => {
+                a.type_.matches(&b.type_)
+                    && a.trait_
+                        .as_deref()
+                        .zip(b.trait_.as_deref())
+                        .is_none_or(|(a, b)| a.matches(b))
+            }
             (crate::PathSegment::Typical(a), crate::PathSegment::Typical(b)) => a.matches(b),
             _ => false,
         }

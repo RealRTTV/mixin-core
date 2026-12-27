@@ -8,12 +8,12 @@ use syn::Meta;
 use syn::MetaList;
 
 use crate::apply_ctx::ApplyCtx;
-use crate::at::At;
+use crate::at::attr::At;
+use crate::at::target_item::TargetItem;
 use crate::injectors::inject::InjectInjector;
 use crate::injectors::item::err::ApplyInjectorError;
 use crate::injectors::item::err::ParseInjectorError;
 use crate::path_lookup::PathLookup;
-use crate::PathWithOrdinal;
 
 #[derive(Debug, Clone)]
 pub enum InjectorItem {
@@ -39,7 +39,7 @@ pub trait InjectorItemTrait {
     fn at(&self) -> &At;
 
     #[must_use]
-    fn functions(&self) -> &[PathWithOrdinal];
+    fn functions(&self) -> &[TargetItem];
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
@@ -120,7 +120,7 @@ impl InjectorItem {
     }
 
     #[must_use]
-    pub fn functions(&self) -> &[PathWithOrdinal] {
+    pub fn functions(&self) -> &[TargetItem] {
         match self {
             InjectorItem::Inject(x) => x.functions(),
         }
@@ -141,7 +141,7 @@ impl InjectorItem {
 }
 
 pub mod err {
-    use crate::at::err::AtError;
+    use crate::at::attr::err::AtError;
     use crate::injectors::inject::err::ApplyInjectError;
     use crate::injectors::inject::err::ParseInjectError;
     use thiserror::Error;

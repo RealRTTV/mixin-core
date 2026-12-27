@@ -1,7 +1,7 @@
+use crate::Path;
 use crate::apply_ctx::ApplyCtx;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::err::ParseInjectorError;
-use crate::Path;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
@@ -23,7 +23,10 @@ impl ParsedMixinFile {
             .and_then(|attr| attr.meta.require_list().ok().cloned())
             .ok_or(err::ParseMixinFileError::NoAttribute)?;
 
-        let target: Path = syn::parse::Parser::parse2(syn::Path::parse_mod_style, mixin_attr.tokens).map_err(err::ParseMixinFileError::InvalidAttribute)?.into();
+        let target: Path =
+            syn::parse::Parser::parse2(syn::Path::parse_mod_style, mixin_attr.tokens)
+                .map_err(err::ParseMixinFileError::InvalidAttribute)?
+                .into();
 
         let injector_items: Vec<InjectorItem> = file
             .items
@@ -46,7 +49,9 @@ impl ParsedMixinFile {
         for injector in self.injector_items {
             injector.inject(&mut ctx)?;
         }
-        Ok(ctx.finish().map_err(|e| err::ApplyMixinFileError::Finish(e.to_string()))?)
+        Ok(ctx
+            .finish()
+            .map_err(|e| err::ApplyMixinFileError::Finish(e.to_string()))?)
     }
 }
 
