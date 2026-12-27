@@ -7,6 +7,12 @@ use serde::Deserialize;
 use syn::Token;
 use syn::punctuated::Punctuated;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct PathWithOrdinal {
+    pub path: Path,
+    pub ordinal: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
 pub struct Path {
     pub leading_colon: Option<syn::Token![::]>,
@@ -126,12 +132,6 @@ macro_rules! impl_path_ext {
 
 impl_path_ext!(Path);
 impl_path_ext!(syn::Path);
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PathWithOrdinal {
-    pub path: crate::Path,
-    pub ordinal: usize,
-}
 
 impl<'de> Deserialize<'de> for PathWithOrdinal {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

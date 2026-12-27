@@ -9,10 +9,10 @@ use syn::Stmt;
 use syn::Type;
 use syn::TypePath;
 
-use crate::PathExt;
 use crate::PathSegment;
 use crate::PathWithOrdinal;
 use crate::TypePathSegment;
+use crate::matches::MatchesExt;
 
 pub struct AdditionalItemInfo {
     pub parent_path: PathWithOrdinal,
@@ -81,6 +81,7 @@ pub trait PathLookup {
 }
 
 /// Note: Multiple items can match a segment
+#[rustfmt::skip]
 pub fn segment_matches_item(segment: &PathSegment, item: &Item) -> bool {
     use Item as I;
     use PathSegment as S;
@@ -88,125 +89,27 @@ pub fn segment_matches_item(segment: &PathSegment, item: &Item) -> bool {
     use syn::PathSegment as sS;
 
     match item {
-        I::Const(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Enum(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::ExternCrate(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Mod(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Static(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Struct(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: _,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Trait(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Fn(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.sig.ident == ident
-        }
-        I::ForeignMod(_) => false, // *barely* not necessary for #[accessible] :)
+        I::Const(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Enum(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::ExternCrate(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Mod(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Static(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Struct(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Trait(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Fn(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.sig.ident.matches(ident),
+        I::ForeignMod(_) => false, // *barely* not necessary. no need for a target cause no body, and #[accessible] works in other ways :)
         I::Impl(x) => match (x.trait_.as_ref(), segment) {
-            (
-                Some((item_trait, _)),
-                S::Type(TypePathSegment {
-                    type_: path_type,
-                    trait_: Some(path_trait),
-                    ..
-                }),
-            ) => item_trait.ends_with(&path_trait) && &x.self_ty == path_type,
+            (Some((item_trait, _)), S::Type(TypePathSegment { type_: path_type, trait_: Some(path_trait), .. })) => item_trait.matches(path_trait) && x.self_ty.matches(path_type),
             (None, S::Typical(struct_)) => {
-                Type::Path(TypePath {
-                    attrs: vec![],
-                    qself: None,
-                    path: syn::Path {
-                        leading_colon: None,
-                        segments: std::iter::once(struct_.clone()).collect(),
-                    },
-                }) == *x.self_ty
+                Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: std::iter::once(struct_.clone()).collect(), }, }).matches(&*x.self_ty)
             }
-            (
-                None,
-                S::Type(TypePathSegment {
-                    type_,
-                    as_token: None,
-                    ..
-                }),
-            ) => &x.self_ty == type_,
+            (None, S::Type(TypePathSegment { type_, as_token: None, .. })) => x.self_ty.matches(&type_),
             _ => false,
         },
         I::Macro(_) => false, // ? consider
-        I::TraitAlias(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Type(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
-        I::Union(x)
-            if let S::Typical(sS {
-                ident,
-                arguments: A::None,
-            }) = segment =>
-        {
-            &x.ident == ident
-        }
+        I::TraitAlias(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Type(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
+        I::Union(x) if let S::Typical(sS { ident, arguments: A::None }) = segment => x.ident.matches(ident),
         I::Use(_) => false, // yeah no use path resolution, intentional choice.
         _ => false,
     }
@@ -374,10 +277,6 @@ pub fn item_for_path_within_file(
                 }
             }
         }
-    }
-
-    if rest.is_empty() {
-        parent_ordinal += 1;
     }
 
     None

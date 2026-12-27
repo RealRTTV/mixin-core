@@ -8,6 +8,7 @@ pub mod apply_ctx;
 pub mod path;
 pub mod path_lookup;
 pub mod serde;
+pub mod matches;
 
 pub use path::*;
 
