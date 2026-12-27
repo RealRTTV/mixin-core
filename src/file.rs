@@ -6,8 +6,10 @@ use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
 pub struct ParsedMixinFile {
+    /// Must correspond to a single file in the filetree.
     target: Path,
     // shadow_items: Vec<ShadowItem>,
+    // normal_items: Vec<Item>,
     injector_items: Vec<InjectorItem>,
 }
 
@@ -21,8 +23,7 @@ impl ParsedMixinFile {
             .and_then(|attr| attr.meta.require_list().ok().cloned())
             .ok_or(err::ParseMixinFileError::NoAttribute)?;
 
-        let target =
-            syn::parse2(mixin_attr.tokens).map_err(err::ParseMixinFileError::InvalidAttribute)?;
+        let target: Path = syn::parse::Parser::parse2(syn::Path::parse_mod_style, mixin_attr.tokens).map_err(err::ParseMixinFileError::InvalidAttribute)?.into();
 
         let injector_items: Vec<InjectorItem> = file
             .items

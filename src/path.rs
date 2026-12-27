@@ -5,7 +5,10 @@ use derive_syn_parse::Parse;
 use quote::ToTokens;
 use serde::Deserialize;
 use syn::Token;
+use syn::ext::IdentExt;
+use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
+use syn::token::PathSep;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PathWithOrdinal {
@@ -20,12 +23,27 @@ pub struct Path {
     pub segments: Punctuated<PathSegment, syn::Token![::]>,
 }
 
+#[derive(Default, ToTokens, Clone, PartialEq)]
+pub struct PathSepWrapper(PathSep);
+
+impl syn::parse::Parse for PathSepWrapper {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        Ok(Self(dbg!(input.parse::<Token![::]>())?))
+    }
+}
+
+impl core::fmt::Debug for PathSepWrapper {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        core::fmt::Debug::fmt(&self.0, f)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
 pub enum PathSegment {
     #[peek(Token![<], name = "<Foo as Bar>")]
     Type(TypePathSegment),
-    #[peek(syn::Ident, name = "Foo")]
-    Typical(syn::PathSegment),
+    #[peek_with(|i: ParseStream| i.peek(syn::Ident) || i.peek(syn::Token![_]), name = "Foo")]
+    Typical(#[call(parse_regular_path_segment)] syn::PathSegment),
 }
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
@@ -36,6 +54,39 @@ pub struct TypePathSegment {
     #[parse_if(as_token.is_some())]
     pub trait_: Option<Box<syn::Path>>,
     pub gt: Token![>],
+}
+
+/// Stolen from syn because of an edge case with `baz::<Foo as Bar>` being parsed as `baz<Foo as Bar>`
+fn parse_regular_path_segment(input: ParseStream) -> syn::Result<syn::PathSegment> {
+    if input.peek(Token![super])
+        || input.peek(Token![self])
+        || input.peek(Token![crate])
+        || input.peek(Token![try])
+    {
+        let ident = input.call(syn::Ident::parse_any)?;
+        return Ok(syn::PathSegment::from(ident));
+    }
+
+    let ident = if let Ok(x) = input.parse::<Token![_]>() {
+        syn::Ident::new("_", x.span)
+    } else if input.peek(Token![Self]) {
+        input.call(syn::Ident::parse_any)?
+    } else {
+        input.parse()?
+    };
+
+    if input.peek(Token![<])
+        && !input.peek(Token![<=])
+        && !input.peek(Token![<<=])
+        // || input.peek(Token![::]) && input.peek3(Token![<]) // removed
+    {
+        Ok(syn::PathSegment {
+            ident,
+            arguments: syn::PathArguments::AngleBracketed(input.parse()?),
+        })
+    } else {
+        Ok(syn::PathSegment::from(ident))
+    }
 }
 
 impl From<syn::PathSegment> for PathSegment {
@@ -103,12 +154,18 @@ macro_rules! impl_path_ext {
                         .segments
                         .into_iter()
                         .skip(prefix.segments.len())
-                        .collect::<Punctuated<_, Token![::]>>(),
+                        .collect::<Punctuated<_, _>>(),
                 }
             }
 
             fn ends_with(&self, suffix: &Self) -> bool {
-                self.segments.len() >= suffix.segments.len() && self.segments.iter().rev().zip(suffix.segments.iter().rev()).all(|(a, b)| a == b)
+                self.segments.len() >= suffix.segments.len()
+                    && self
+                        .segments
+                        .iter()
+                        .rev()
+                        .zip(suffix.segments.iter().rev())
+                        .all(|(a, b)| a == b)
             }
 
             fn parent(mut self) -> Option<Self>
@@ -142,7 +199,10 @@ impl<'de> Deserialize<'de> for PathWithOrdinal {
         #[serde(untagged, deny_unknown_fields)]
         enum Either {
             Expanded {
-                #[serde(deserialize_with = "crate::serde::deserialize_one_syn", alias = "target")]
+                #[serde(
+                    deserialize_with = "crate::serde::deserialize_one_syn",
+                    alias = "target"
+                )]
                 path: crate::Path,
                 #[serde(default)]
                 ordinal: usize,
