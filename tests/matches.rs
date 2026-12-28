@@ -1,4 +1,4 @@
-use mixin_core::syn::matches::MatchesExt;
+use mixin_core::syn::MatchesExt;
 
 fn matches(a: &str, b: &str) {
     let a = syn::parse_str::<syn::Type>(a).unwrap();

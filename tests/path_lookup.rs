@@ -3,18 +3,17 @@
 use std::process::Command;
 
 use base64::prelude::*;
-use itertools::Either;
+use mixin_core::AnyItem;
+use mixin_core::AnyItemMut;
 use mixin_core::Path;
 use mixin_core::PathExt;
+use mixin_core::err::TryInsertItemError;
 use mixin_core::file::ParsedMixinFile;
+use mixin_core::at::target_item::item_for_path_within_file;
 use mixin_core::path_lookup::AdditionalItemInfo;
 use mixin_core::path_lookup::PathLookup;
-use mixin_core::path_lookup::item_for_path_within_file;
-use mixin_core::path_lookup::iter_children_mut;
 use quote::ToTokens;
 use syn::File;
-use syn::Item;
-use syn::Stmt;
 use syn::parse_quote;
 use thiserror::Error;
 
@@ -39,6 +38,8 @@ pub enum SimpleFakePathLookupError {
     ItemDidNotExist { path: Path, path_ordinal: usize },
     #[error("{0}")]
     Custom(String),
+    #[error(transparent)]
+    InvalidItemKind(#[from] TryInsertItemError),
 }
 
 impl PathLookup for SimpleFakePathLookup {
@@ -48,26 +49,20 @@ impl PathLookup for SimpleFakePathLookup {
         &mut self,
         mut path: Path,
         path_ordinal: usize,
-    ) -> Result<(&mut Item, AdditionalItemInfo), Self::Error> {
+    ) -> Result<(AnyItemMut<'_>, AdditionalItemInfo), Self::Error> {
         if !path.starts_with(&self.base_path) {
             return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
         }
 
         path = path.strip_prefix(&self.base_path);
 
-        let (item, parent_ordinal) =
+        let (item, _) =
             item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
                 .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path: path.clone(), path_ordinal })?;
 
         Ok((
             item,
-            AdditionalItemInfo {
-                parent_path: self
-                    .base_path
-                    .clone()
-                    .concat(path.parent().expect("path was non-empty")),
-                parent_path_ordinal: parent_ordinal,
-            },
+            AdditionalItemInfo { path_ordinal },
         ))
     }
 
@@ -75,7 +70,7 @@ impl PathLookup for SimpleFakePathLookup {
         &mut self,
         mut path: Path,
         path_ordinal: usize,
-    ) -> Result<impl Iterator<Item = &mut Item>, Self::Error> {
+    ) -> Result<impl Iterator<Item = AnyItemMut<'_>>, Self::Error> {
         if !path.starts_with(&self.base_path) {
             return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
         }
@@ -83,11 +78,11 @@ impl PathLookup for SimpleFakePathLookup {
         path = path.strip_prefix(&self.base_path);
 
         if path.is_empty() {
-            Ok(iter_children_mut(Either::Right(&mut self.file)))
+            Ok(AnyItemMut::File(&mut self.file).iter_children_mut())
         } else {
             let (item, _) = item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
                 .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path: path, path_ordinal })?;
-            Ok(iter_children_mut(Either::Left(item)))
+            Ok(item.iter_children_mut())
         }
     }
 
@@ -95,7 +90,7 @@ impl PathLookup for SimpleFakePathLookup {
         &mut self,
         mut path: Path,
         path_ordinal: usize,
-        item: Item,
+        item: AnyItem,
     ) -> Result<(), Self::Error> {
         if !path.starts_with(&self.base_path) {
             return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
@@ -103,21 +98,11 @@ impl PathLookup for SimpleFakePathLookup {
 
         path = path.strip_prefix(&self.base_path);
 
-        if path.is_empty() {
-            self.file.items.push(item);
-        } else {
-            let (parent, _) = item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
-                .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path, path_ordinal })?;
-            match parent {
-                Item::Mod(item_mod) => {
-                    if let Some(content) = &mut item_mod.content {
-                        content.1.push(item);
-                    }
-                }
-                Item::Fn(item_fn) => item_fn.block.stmts.insert(0, Stmt::Item(item)),
-                _ => todo!(),
-            }
-        }
+        let (mut parent, _) = item_for_path_within_file(path.clone(), path_ordinal, &mut self.file)
+            .ok_or(SimpleFakePathLookupError::ItemDidNotExist { path, path_ordinal })?;
+
+        parent.try_insert_item(item)?;
+        
         Ok(())
     }
 

@@ -2,10 +2,14 @@ use std::error::Error;
 
 use proc_macro2::TokenStream;
 use syn::Attribute;
+use syn::Block;
+use syn::FnModifiers;
 use syn::Item;
 use syn::ItemFn;
 use syn::Meta;
 use syn::MetaList;
+use syn::Signature;
+use syn::Visibility;
 
 use crate::at::attr::At;
 use crate::at::target_item::TargetItem;
@@ -43,7 +47,13 @@ pub trait InjectorItemTrait {
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
-    fn inject_at_head(&self, item_fn: &mut ItemFn) -> Result<(), Self::ApplyError>;
+    fn inject_at_head(
+        &self,
+        block: &mut Block,
+        vis: &Visibility,
+        sig: &Signature,
+        modifiers: &FnModifiers,
+    ) -> Result<(), Self::ApplyError>;
 
     fn into_injector_fn(self) -> ItemFn;
 }
@@ -126,9 +136,15 @@ impl InjectorItem {
         }
     }
 
-    pub fn inject_at_head(&self, item_fn: &mut ItemFn) -> Result<(), err::ApplyInjectorError> {
+    pub fn inject_at_head(
+        &self,
+        block: &mut Block,
+        vis: &Visibility,
+        sig: &Signature,
+        modifiers: &FnModifiers,
+    ) -> Result<(), err::ApplyInjectorError> {
         Ok(match self {
-            InjectorItem::Inject(x) => x.inject_at_head(item_fn)?,
+            InjectorItem::Inject(x) => x.inject_at_head(block, vis, sig, modifiers)?,
         })
     }
 

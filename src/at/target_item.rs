@@ -3,8 +3,11 @@ use core::fmt::Display;
 use gat_lending_iterator::LendingIterator;
 use quote::ToTokens;
 use serde::Deserialize;
+use syn::File;
 
+use crate::AnyItemMut;
 use crate::Path;
+use crate::PathSegment;
 use crate::path_lookup::AdditionalItemInfo;
 use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
@@ -109,7 +112,7 @@ pub struct LendingIter<'a, P: PathLookup> {
 
 impl<'a, P: PathLookup> LendingIterator for LendingIter<'a, P> {
     type Item<'b>
-        = Result<(&'b mut syn::Item, AdditionalItemInfo), P::Error>
+        = Result<(AnyItemMut<'b>, AdditionalItemInfo), P::Error>
     where
         Self: 'b;
 
@@ -153,4 +156,52 @@ impl<'a, P: PathLookup> LendingIterator for LendingIter<'a, P> {
         self.current_ordinal += 1;
         result
     }
+}
+
+/// fn(..) -> (item, parent_path_ordinal)
+pub fn item_for_path_within_file(
+    path: crate::Path,
+    mut ordinal: usize,
+    file: &mut File,
+) -> Option<(AnyItemMut<'_>, usize)> {
+    fn item_for_path_within_file0<'a>(
+        path: &[PathSegment],
+        ordinal: &mut usize,
+        parent_ordinal: &mut usize,
+        item: AnyItemMut<'a>,
+    ) -> Option<AnyItemMut<'a>> {
+        let Some((segment, rest)) = path.split_first() else {
+            return Some(item);
+        };
+
+        for item in item.iter_children_mut() {
+            if item.as_ref().matches_segment(segment) {
+                if let Some(item) = item_for_path_within_file0(rest, ordinal, parent_ordinal, item)
+                {
+                    if *ordinal == 0 {
+                        return Some(item);
+                    } else {
+                        *ordinal = ordinal.saturating_sub(1);
+                    }
+                }
+            }
+        }
+
+        if rest.is_empty() {
+            *parent_ordinal += 1;
+        }
+
+        None
+    }
+
+    let segments: Vec<PathSegment> = path.segments.into_iter().collect::<Vec<_>>();
+    let mut parent_ordinal = 0;
+
+    item_for_path_within_file0(
+        &segments,
+        &mut ordinal,
+        &mut parent_ordinal,
+        AnyItemMut::File(file),
+    )
+    .map(|item| (item, parent_ordinal))
 }

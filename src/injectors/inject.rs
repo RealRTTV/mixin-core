@@ -1,8 +1,12 @@
 use proc_macro2::Span;
 use proc_macro2::TokenStream;
 use serde::Deserialize;
+use syn::Block;
+use syn::FnModifiers;
 use syn::ItemFn;
+use syn::Signature;
 use syn::Token;
+use syn::Visibility;
 use syn::parse_quote;
 
 use crate::at::attr::At;
@@ -79,9 +83,9 @@ impl InjectorItemTrait for InjectInjector {
 
     type ApplyError = ApplyInjectError;
 
-    fn inject_at_head(&self, item_fn: &mut ItemFn) -> Result<(), Self::ApplyError> {
+    fn inject_at_head(&self, block: &mut Block, _vis: &Visibility, _sig: &Signature, _modifiers: &FnModifiers) -> Result<(), Self::ApplyError> {
         let name = &self.item_fn.sig.ident;
-        item_fn.block.stmts.insert(
+        block.stmts.insert(
             0,
             parse_quote! {
                 __mixin::#name();
