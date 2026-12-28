@@ -5,8 +5,8 @@ use quote::ToTokens;
 use serde::Deserialize;
 
 use crate::Path;
-use crate::apply_ctx::ApplyCtx;
 use crate::path_lookup::AdditionalItemInfo;
+use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -142,10 +142,11 @@ impl<'a, P: PathLookup> LendingIterator for LendingIter<'a, P> {
                     match self
                         .ctx
                         .path_lookup
-                        .item_at_path(self.path.path.clone(), self.current_ordinal) {
-                            Ok(_) => Some(Err(P::custom_err("Found multiple hits"))),
-                            Err(_) => None,
-                        }
+                        .item_at_path(self.path.path.clone(), self.current_ordinal)
+                    {
+                        Ok(_) => Some(Err(P::custom_err("Found multiple hits"))),
+                        Err(_) => None,
+                    }
                 }
             }
         };

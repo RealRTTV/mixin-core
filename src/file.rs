@@ -1,7 +1,7 @@
 use crate::Path;
-use crate::apply_ctx::ApplyCtx;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::err::ParseInjectorError;
+use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]

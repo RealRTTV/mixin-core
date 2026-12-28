@@ -7,12 +7,12 @@ use syn::ItemFn;
 use syn::Meta;
 use syn::MetaList;
 
-use crate::apply_ctx::ApplyCtx;
 use crate::at::attr::At;
 use crate::at::target_item::TargetItem;
 use crate::injectors::inject::InjectInjector;
 use crate::injectors::item::err::ApplyInjectorError;
 use crate::injectors::item::err::ParseInjectorError;
+use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]

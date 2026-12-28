@@ -121,7 +121,7 @@ impl PathLookup for SimpleFakePathLookup {
         Ok(())
     }
 
-    fn save_files(&mut self) -> Result<(), Self::Error> {
+    fn finish(&mut self) -> Result<(), Self::Error> {
         println!("{}", prettyplease::unparse(&self.file));
         Ok(())
     }

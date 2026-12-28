@@ -1,10 +1,10 @@
 use serde::Deserialize;
 use serde::Deserializer;
 
-use crate::apply_ctx::ApplyCtx;
 use crate::at::head::AtHead;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::err::ApplyInjectorError;
+use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]

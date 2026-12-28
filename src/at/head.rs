@@ -8,10 +8,10 @@ use syn::Token;
 use syn::token::Brace;
 
 use crate::PathExt;
-use crate::apply_ctx::ApplyCtx;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::err::ApplyInjectorError;
 use crate::path_lookup::AdditionalItemInfo;
+use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone, Deserialize)]

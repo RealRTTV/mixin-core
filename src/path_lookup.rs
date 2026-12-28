@@ -12,7 +12,7 @@ use syn::TypePath;
 
 use crate::PathSegment;
 use crate::TypePathSegment;
-use crate::matches::MatchesExt;
+use crate::syn::matches::MatchesExt;
 
 pub struct AdditionalItemInfo {
     pub parent_path: crate::Path,
@@ -83,7 +83,7 @@ pub trait PathLookup {
         item: syn::Item,
     ) -> Result<(), Self::Error>;
 
-    fn save_files(&mut self) -> Result<(), Self::Error>;
+    fn finish(&mut self) -> Result<(), Self::Error>;
 }
 
 /// Note: Multiple items can match a segment
@@ -316,4 +316,25 @@ pub fn item_for_path_within_file0<'a>(
     }
 
     None
+}
+
+pub struct ApplyCtx<P: PathLookup> {
+    pub path_lookup: P,
+    pub path_prefix: crate::Path,
+}
+
+impl<P: PathLookup> ApplyCtx<P> {
+    #[must_use]
+    pub fn new(path_lookup: P, path_prefix: crate::Path) -> Self {
+        Self {
+            path_lookup,
+            path_prefix,
+        }
+    }
+
+    #[must_use]
+    pub fn finish(mut self) -> Result<P, P::Error> {
+        self.path_lookup.finish()?;
+        Ok(self.path_lookup)
+    }
 }
