@@ -16,15 +16,21 @@ pub mod syn {
     pub use matches::*;
     pub use path::*;
 }
+pub mod err;
 pub mod path_lookup;
 pub mod serde;
-pub mod err;
 
 pub use syn::*;
 
+// stage 1
 // todo: make the `__mixin` mod name have a dynamic integer suffix (ex: `__mixin_11`) to not conflict
-// todo: impl the todo!() missing stuff
-// todo: add targets for constant items
-// todo: make AnyItem type to handle any item from anywhere
+// todo: make targets work for for constant items & search through Pat & turbofish constants
 // todo: consider how pub use exports are handled for this crate
-// todo: change ordinal to suffix per path segment, ex: `main::inner#0`
+
+// stage 2
+// todo: add regular & shadow items
+
+// stage 3
+// todo: add all injectors
+// todo: add all other annotations
+// todo: add docs
