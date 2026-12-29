@@ -1,3 +1,4 @@
+use derive_more::From;
 use syn::Expr;
 use syn::File;
 use syn::ImplItem;
@@ -24,7 +25,7 @@ use syn::spanned::Spanned;
 use syn::token::Brace;
 
 use crate::MatchesExt;
-use crate::PathSegment;
+use crate::PathSegmentInner;
 use crate::TypePathSegment;
 use crate::err::TryInsertItemError;
 
@@ -49,7 +50,7 @@ pub enum AnyItemRef<'a> {
 }
 
 /// Mutable reference to any item.
-#[derive(Debug)]
+#[derive(Debug, From)]
 pub enum AnyItemMut<'a> {
     File(&'a mut File),
     Item(&'a mut Item),
@@ -68,6 +69,7 @@ impl AnyItem {
         }
     }
 
+    #[rustfmt::skip]
     pub fn try_into_item(self) -> Option<Item> {
         match self {
             AnyItem::File(_) => None,
@@ -90,9 +92,9 @@ impl AnyItem {
 impl<'a> AnyItemRef<'a> {
     /// Note: Multiple items can match a segment
     #[rustfmt::skip]
-    pub fn matches_segment(&self, segment: &PathSegment) -> bool {
+    pub fn matches_segment(&self, segment: &PathSegmentInner) -> bool {
         use AnyItemRef as AI;
-        use PathSegment as S;
+        use PathSegmentInner as S;
         use syn::PathArguments as A;
         use syn::PathSegment as sS;
 
@@ -299,6 +301,7 @@ impl<'a> AnyItemMut<'a> {
         }
     }
 
+    #[rustfmt::skip]
     pub fn try_insert_item(&mut self, item: AnyItem) -> Result<(), TryInsertItemError> {
         match (self, item) {
             (AnyItemMut::File(file), AnyItem::Item(item)) => file.items.push(item),
@@ -327,15 +330,5 @@ impl<'a> AnyItemMut<'a> {
             (AnyItemMut::Impl(_), _) => return Err(TryInsertItemError::Failed { found: "non-fn item", expected: "impl fn item" }),
         }
         Ok(())
-    }
-}
-
-pub mod err {
-    use thiserror::Error;
-
-    #[derive(Debug, Error)]
-    pub enum TryInsertItemError {
-        #[error("Invalid item kind, expected {expected}, found {found}")]
-        Failed { expected: &'static str, found: &'static str }
     }
 }

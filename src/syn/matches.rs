@@ -1,3 +1,5 @@
+use core::num::NonZero;
+
 use syn::AngleBracketedGenericArguments;
 use syn::AssocConst;
 use syn::AssocType;
@@ -328,19 +330,27 @@ impl MatchesExt for crate::Path {
     }
 }
 
-impl MatchesExt for crate::PathSegment {
+impl MatchesExt for crate::PathSegmentInner {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (crate::PathSegment::Type(a), crate::PathSegment::Type(b)) => {
+            (crate::PathSegmentInner::Type(a), crate::PathSegmentInner::Type(b)) => {
                 a.type_.matches(&b.type_)
                     && a.trait_
                         .as_deref()
                         .zip(b.trait_.as_deref())
                         .is_none_or(|(a, b)| a.matches(b))
             }
-            (crate::PathSegment::Typical(a), crate::PathSegment::Typical(b)) => a.matches(b),
+            (crate::PathSegmentInner::Typical(a), crate::PathSegmentInner::Typical(b)) => {
+                a.matches(b)
+            }
             _ => false,
         }
+    }
+}
+
+impl MatchesExt for crate::PathSegment {
+    fn matches(&self, other: &Self) -> bool {
+        self.inner.matches(&other.inner) && self.ordinal.matches(&other.ordinal)
     }
 }
 
@@ -351,6 +361,12 @@ impl<T: MatchesExt> MatchesExt for Option<T> {
             (Some(a), Some(b)) => a.matches(b),
             _ => false,
         }
+    }
+}
+
+impl MatchesExt for NonZero<usize> {
+    fn matches(&self, other: &Self) -> bool {
+        self == other
     }
 }
 

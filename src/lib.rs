@@ -1,7 +1,6 @@
 pub mod at {
     pub mod attr;
     pub mod head;
-    pub mod target_item;
 }
 pub mod file;
 pub mod injectors {
@@ -19,6 +18,7 @@ pub mod syn {
 }
 pub mod path_lookup;
 pub mod serde;
+pub mod err;
 
 pub use syn::*;
 
@@ -26,4 +26,5 @@ pub use syn::*;
 // todo: impl the todo!() missing stuff
 // todo: add targets for constant items
 // todo: make AnyItem type to handle any item from anywhere
-// todo: consider how exports are handled for this crate
+// todo: consider how pub use exports are handled for this crate
+// todo: change ordinal to suffix per path segment, ex: `main::inner#0`

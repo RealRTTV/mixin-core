@@ -4,10 +4,6 @@ use std::error::Error;
 use crate::AnyItem;
 use crate::AnyItemMut;
 
-pub struct AdditionalItemInfo {
-    pub path_ordinal: usize,
-}
-
 pub trait PathLookup {
     type Error: Error;
 
@@ -29,8 +25,7 @@ pub trait PathLookup {
     fn item_at_path(
         &mut self,
         path: crate::Path,
-        ordinal: usize,
-    ) -> Result<(AnyItemMut<'_>, AdditionalItemInfo), Self::Error>;
+    ) -> Result<AnyItemMut<'_>, Self::Error>;
 
     /// Opens a path in the lookup's storage, returning an iterator of the siblings to an item (including the item itself)
     ///
@@ -53,7 +48,6 @@ pub trait PathLookup {
     fn children_items_at_path(
         &mut self,
         path: crate::Path,
-        ordinal: usize,
     ) -> Result<impl Iterator<Item = AnyItemMut<'_>>, Self::Error>;
 
     /// Opens a path in the lookup's storage, inserting an item at the end of it.
@@ -68,7 +62,6 @@ pub trait PathLookup {
     fn insert_item_at_path(
         &mut self,
         path: crate::Path,
-        ordinal: usize,
         item: AnyItem,
     ) -> Result<(), Self::Error>;
 

@@ -10,9 +10,9 @@ use syn::Visibility;
 use syn::parse_quote;
 
 use crate::at::attr::At;
-use crate::at::target_item::TargetItem;
-use crate::injectors::inject::err::ApplyInjectError;
-use crate::injectors::inject::err::ParseInjectError;
+use crate::err;
+use crate::err::ApplyInjectError;
+use crate::err::ParseInjectError;
 use crate::injectors::item::InjectorItem;
 use crate::injectors::item::InjectorItemTrait;
 use crate::serde::from_tokens;
@@ -21,7 +21,7 @@ use crate::serde::from_tokens;
 pub struct InjectInjector {
     item_fn: syn::ItemFn,
 
-    target_functions: Vec<TargetItem>,
+    target_functions: Vec<crate::Path>,
     at: At,
     // failsoft: bool,
     priority: i32,
@@ -44,9 +44,9 @@ impl InjectorItemTrait for InjectInjector {
         struct InjectAttribute {
             #[serde(
                 rename = "function",
-                deserialize_with = "crate::serde::deserialize_seq_or_singleton"
+                deserialize_with = "crate::serde::deserialize_one_or_more_syn"
             )]
-            target_functions: Vec<TargetItem>,
+            target_functions: Vec<crate::Path>,
             at: At,
             // #[serde(default)]
             // failsoft: bool,
@@ -77,13 +77,19 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[TargetItem] {
+    fn functions(&self) -> &[crate::Path] {
         &self.target_functions
     }
 
     type ApplyError = ApplyInjectError;
 
-    fn inject_at_head(&self, block: &mut Block, _vis: &Visibility, _sig: &Signature, _modifiers: &FnModifiers) -> Result<(), Self::ApplyError> {
+    fn inject_at_head(
+        &self,
+        block: &mut Block,
+        _vis: &Visibility,
+        _sig: &Signature,
+        _modifiers: &FnModifiers,
+    ) -> Result<(), Self::ApplyError> {
         let name = &self.item_fn.sig.ident;
         block.stmts.insert(
             0,
@@ -101,17 +107,4 @@ impl InjectorItemTrait for InjectInjector {
         self.item_fn.vis = syn::Visibility::Public(Token![pub](Span::call_site()));
         self.item_fn
     }
-}
-
-pub mod err {
-    use thiserror::Error;
-
-    #[derive(Debug, Error)]
-    pub enum ParseInjectError {
-        #[error("Invalid #[inject(..)] attribute: {0}")]
-        InvalidAttribute(toml::de::Error),
-    }
-
-    #[derive(Debug, Error)]
-    pub enum ApplyInjectError {}
 }

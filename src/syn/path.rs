@@ -1,10 +1,17 @@
+use core::num::NonZero;
+
 use derive_quote_to_tokens::ToTokens;
 use derive_syn_parse::Parse;
+use quote::ToTokens;
+use syn::LitInt;
 use syn::Token;
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
-use syn::token::PathSep;
+use syn::spanned::Spanned;
+
+use crate::AnyItemMut;
+use crate::err::ItemForPathWithinFileError;
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
 pub struct Path {
@@ -13,23 +20,17 @@ pub struct Path {
     pub segments: Punctuated<PathSegment, syn::Token![::]>,
 }
 
-#[derive(Default, ToTokens, Clone, PartialEq)]
-pub struct PathSepWrapper(PathSep);
-
-impl syn::parse::Parse for PathSepWrapper {
-    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
-        Ok(Self(dbg!(input.parse::<Token![::]>())?))
-    }
-}
-
-impl core::fmt::Debug for PathSepWrapper {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        core::fmt::Debug::fmt(&self.0, f)
-    }
+#[derive(Debug, Clone, PartialEq, Parse)]
+pub struct PathSegment {
+    pub inner: PathSegmentInner,
+    pub hashtag_token: Option<Token![#]>,
+    #[parse_if(hashtag_token.is_some())]
+    #[call(parse_nz_usize)]
+    pub ordinal: Option<NonZero<usize>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
-pub enum PathSegment {
+pub enum PathSegmentInner {
     #[peek(Token![<], name = "<Foo as Bar>")]
     Type(TypePathSegment),
     #[peek_with(|i: ParseStream| i.peek(syn::Ident) || i.peek(syn::Token![_]), name = "Foo")]
@@ -77,9 +78,25 @@ fn parse_regular_path_segment(input: ParseStream) -> syn::Result<syn::PathSegmen
     }
 }
 
+fn parse_nz_usize(input: ParseStream) -> syn::Result<NonZero<usize>> {
+    let lit = input.parse::<LitInt>()?;
+    if !lit.suffix().is_empty() {
+        return Err(syn::Error::new(
+            lit.span(),
+            "Literal suffix must be empty for non-zero usize parse",
+        ));
+    }
+
+    lit.base10_parse()
+}
+
 impl From<syn::PathSegment> for PathSegment {
     fn from(value: syn::PathSegment) -> Self {
-        Self::Typical(value)
+        Self {
+            inner: PathSegmentInner::Typical(value),
+            hashtag_token: None,
+            ordinal: None,
+        }
     }
 }
 
@@ -94,6 +111,17 @@ impl From<syn::Path> for Path {
             leading_colon,
             segments: segments.into_iter().map(PathSegment::from).collect(),
         }
+    }
+}
+
+impl ToTokens for PathSegment {
+    fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
+        self.inner.to_tokens(tokens);
+        self.hashtag_token.to_tokens(tokens);
+        self.ordinal
+            .zip(self.hashtag_token)
+            .map(|(x, pound)| LitInt::new(&x.to_string(), pound.span()))
+            .to_tokens(tokens);
     }
 }
 
@@ -177,3 +205,42 @@ macro_rules! impl_path_ext {
 
 impl_path_ext!(Path);
 impl_path_ext!(syn::Path);
+
+pub fn item_for_path_within_file<'a>(
+    path: crate::Path,
+    item: impl Into<AnyItemMut<'a>>,
+) -> Result<Option<AnyItemMut<'a>>, ItemForPathWithinFileError> {
+    fn item_for_path_within_file0<'a>(
+        path: &[PathSegment],
+        item: AnyItemMut<'a>,
+    ) -> Result<Option<AnyItemMut<'a>>, ItemForPathWithinFileError> {
+        let Some((segment, rest)) = path.split_first() else {
+            return Ok(Some(item));
+        };
+
+        let mut result = None;
+
+        let iter = item
+            .iter_children_mut()
+            .filter(|item| item.as_ref().matches_segment(&segment.inner));
+        let iter2: Box<dyn Iterator<Item = AnyItemMut<'_>>> = if let Some(ordinal) = segment.ordinal
+        {
+            Box::new(iter.skip(ordinal.get() - 1).take(1))
+        } else {
+            Box::new(iter)
+        };
+
+        for item in iter2 {
+            if let Some(matching_item) = item_for_path_within_file0(rest, item)? {
+                if result.replace(matching_item).is_some() {
+                    return Err(ItemForPathWithinFileError::MultipleFound);
+                }
+            }
+        }
+
+        Ok(result)
+    }
+
+    let segments: Vec<PathSegment> = path.segments.into_iter().collect::<Vec<_>>();
+    item_for_path_within_file0(&segments, item.into())
+}

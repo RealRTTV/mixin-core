@@ -2,8 +2,8 @@ use serde::Deserialize;
 use serde::Deserializer;
 
 use crate::at::head::AtHead;
+use crate::err::ApplyInjectorError;
 use crate::injectors::item::InjectorItem;
-use crate::injectors::item::err::ApplyInjectorError;
 use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
@@ -109,16 +109,5 @@ impl<'de> Deserialize<'de> for At {
         }
 
         Ok(Untagged::deserialize(deserializer)?.into())
-    }
-}
-
-pub mod err {
-    use crate::at::target_item::TargetItem;
-    use thiserror::Error;
-
-    #[derive(Debug, Error)]
-    pub enum AtError {
-        #[error("Cannot locate target item `{0}`")]
-        CannotLocateTarget(TargetItem),
     }
 }

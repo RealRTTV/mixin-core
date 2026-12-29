@@ -1,6 +1,7 @@
 use crate::Path;
+use crate::err;
+use crate::err::ParseInjectorError;
 use crate::injectors::item::InjectorItem;
-use crate::injectors::item::err::ParseInjectorError;
 use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
@@ -52,29 +53,5 @@ impl ParsedMixinFile {
         Ok(ctx
             .finish()
             .map_err(|e| err::ApplyMixinFileError::Finish(e.to_string()))?)
-    }
-}
-
-mod err {
-    use crate::injectors::item::err::ApplyInjectorError;
-    use crate::injectors::item::err::ParseInjectorError;
-    use thiserror::Error;
-
-    #[derive(Debug, Error)]
-    pub enum ParseMixinFileError {
-        #[error("Expected a leading #![mixin(..)] module attribute.")]
-        NoAttribute,
-        #[error("Invalid #![mixin(..)] attribute: {0}")]
-        InvalidAttribute(syn::Error),
-        #[error(transparent)]
-        Injector(#[from] ParseInjectorError),
-    }
-
-    #[derive(Debug, Error)]
-    pub enum ApplyMixinFileError {
-        #[error(transparent)]
-        Injector(#[from] ApplyInjectorError),
-        #[error("{0}")]
-        Finish(String),
     }
 }

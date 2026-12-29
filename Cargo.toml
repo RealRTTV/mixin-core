@@ -13,8 +13,7 @@ serde = { version = "1.0", features = ["derive"] }
 toml = "1.2.3+spec-1.1.0"
 quote = "1.0"
 itertools = "0.16"
-gat-lending-iterator = "0.1"
-# derive_more = "2.1"
+derive_more = { version = "2.1", features = ["from"] }
 
 [dev-dependencies]
 base64 = "0.23"

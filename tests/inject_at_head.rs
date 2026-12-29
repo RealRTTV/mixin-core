@@ -65,11 +65,11 @@ fn main() {
 }
 
 #[test]
-fn inject_at_ordinal_0_inner_function_head() {
+fn inject_at_ordinal_1_inner_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = { path = "main::inner", ordinal = 0 }, at = "HEAD")]
+#[inject(function = "main::inner#1", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -93,11 +93,11 @@ fn main() {
 }
 
 #[test]
-fn inject_at_ordinal_1_inner_function_head() {
+fn inject_at_ordinal_2_inner_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = { path = "main::inner", ordinal = 1 }, at = "HEAD")]
+#[inject(function = "main::inner#2", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -150,7 +150,7 @@ fn inject_at_static_method_with_type_bounds_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Foo::bar", at = "HEAD")]
+#[inject(function = "Foo<_>::bar", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -170,7 +170,7 @@ impl<T: Clone> Foo<T> {
 }
 
 fn main() {
-    Foo(core::marker::PhantomData).bar();
+    Foo(core::marker::PhantomData::<i32>).bar();
 }
 "#,
 "Injected!!!\nHello, world!\n");

@@ -12,10 +12,10 @@ use syn::Signature;
 use syn::Visibility;
 
 use crate::at::attr::At;
-use crate::at::target_item::TargetItem;
+use crate::err;
+use crate::err::ApplyInjectorError;
+use crate::err::ParseInjectorError;
 use crate::injectors::inject::InjectInjector;
-use crate::injectors::item::err::ApplyInjectorError;
-use crate::injectors::item::err::ParseInjectorError;
 use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
@@ -43,7 +43,7 @@ pub trait InjectorItemTrait {
     fn at(&self) -> &At;
 
     #[must_use]
-    fn functions(&self) -> &[TargetItem];
+    fn functions(&self) -> &[crate::Path];
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
@@ -130,7 +130,7 @@ impl InjectorItem {
     }
 
     #[must_use]
-    pub fn functions(&self) -> &[TargetItem] {
+    pub fn functions(&self) -> &[crate::Path] {
         match self {
             InjectorItem::Inject(x) => x.functions(),
         }
@@ -153,32 +153,5 @@ impl InjectorItem {
         match self {
             InjectorItem::Inject(x) => x.into_injector_fn(),
         }
-    }
-}
-
-pub mod err {
-    use crate::at::attr::err::AtError;
-    use crate::injectors::inject::err::ApplyInjectError;
-    use crate::injectors::inject::err::ParseInjectError;
-    use thiserror::Error;
-
-    #[derive(Debug, Error)]
-    pub enum ParseInjectorError {
-        #[error("Expected a list for the injector")]
-        NotAList,
-        #[error(transparent)]
-        Inject(#[from] ParseInjectError),
-    }
-
-    #[derive(Debug, Error)]
-    pub enum ApplyInjectorError {
-        #[error(transparent)]
-        At(#[from] AtError),
-        #[error(transparent)]
-        Inject(#[from] ApplyInjectError),
-        #[error("Failed to lookup: {0}")]
-        Lookup(String),
-        #[error("Failed to insert mixin: {0}")]
-        Insert(String),
     }
 }
