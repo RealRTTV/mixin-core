@@ -4,6 +4,7 @@ use proc_macro2::TokenStream;
 use syn::Attribute;
 use syn::Block;
 use syn::FnModifiers;
+use syn::Ident;
 use syn::Item;
 use syn::ItemFn;
 use syn::Meta;
@@ -12,11 +13,11 @@ use syn::Signature;
 use syn::Visibility;
 
 use crate::at::attr::At;
+use crate::ctx::ApplyCtx;
 use crate::err;
 use crate::err::ApplyInjectorError;
 use crate::err::ParseInjectorError;
 use crate::injectors::inject::InjectInjector;
-use crate::path_lookup::ApplyCtx;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
@@ -53,9 +54,10 @@ pub trait InjectorItemTrait {
         vis: &Visibility,
         sig: &Signature,
         modifiers: &FnModifiers,
+        mixin_mod_name: &Ident,
     ) -> Result<(), Self::ApplyError>;
 
-    fn into_injector_fn(self) -> ItemFn;
+    fn into_injector_fn(&self) -> ItemFn;
 }
 
 impl InjectorItem {
@@ -142,14 +144,17 @@ impl InjectorItem {
         vis: &Visibility,
         sig: &Signature,
         modifiers: &FnModifiers,
+        mixin_mod_name: &Ident,
     ) -> Result<(), err::ApplyInjectorError> {
         Ok(match self {
-            InjectorItem::Inject(x) => x.inject_at_head(block, vis, sig, modifiers)?,
+            InjectorItem::Inject(x) => {
+                x.inject_at_head(block, vis, sig, modifiers, mixin_mod_name)?
+            }
         })
     }
 
     #[must_use]
-    pub fn into_injector_fn(self) -> ItemFn {
+    pub fn into_injector_fn(&self) -> ItemFn {
         match self {
             InjectorItem::Inject(x) => x.into_injector_fn(),
         }

@@ -76,12 +76,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "either"
-version = "1.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
-
-[[package]]
 name = "either_n"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -122,15 +116,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "itertools"
-version = "0.16.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
-dependencies = [
- "either",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -144,7 +129,6 @@ dependencies = [
  "derive-quote-to-tokens",
  "derive-syn-parse",
  "derive_more",
- "itertools",
  "prettyplease",
  "proc-macro2",
  "quote",

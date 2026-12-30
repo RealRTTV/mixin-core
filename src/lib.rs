@@ -19,12 +19,12 @@ pub mod syn {
 pub mod err;
 pub mod path_lookup;
 pub mod serde;
+pub mod ctx;
 
 pub use syn::*;
 
 // stage 1
-// todo: make the `__mixin` mod name have a dynamic integer suffix (ex: `__mixin_11`) to not conflict
-// todo: add closures as items with #closure#1 as their tag
+// todo: add closures as items with #closure#1 as their tag -- which means also don't search through the body/args of a closure since that's considered another item.
 // todo: consider removing the generic args for a path segment being matched against, just only allow `PathArguments::None`. maybe, maybe not
 // todo: consider how pub use exports are handled for this crate
 

@@ -324,3 +324,20 @@ fn main() {
 "#, "Injected!!!\nHello, world!\n");
 }
 
+#[test]
+fn inject_at_head_dodge_existing_mixin_fn() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "main", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+fn main() {
+    mod __mixincore_injectormixin_num_0 {}
+    
+    println!("Hello, world!");
+}
+"#, "Injected!!!\nHello, world!\n");
+}

@@ -24,7 +24,7 @@ pub trait PathLookup {
     /// Will fail if the path
     fn item_at_path(
         &mut self,
-        path: crate::Path,
+        path: &crate::Path,
     ) -> Result<AnyItemMut<'_>, Self::Error>;
 
     /// Opens a path in the lookup's storage, returning an iterator of the siblings to an item (including the item itself)
@@ -47,7 +47,7 @@ pub trait PathLookup {
     /// ```
     fn children_items_at_path(
         &mut self,
-        path: crate::Path,
+        path: &crate::Path,
     ) -> Result<impl Iterator<Item = AnyItemMut<'_>>, Self::Error>;
 
     /// Opens a path in the lookup's storage, inserting an item at the end of it.
@@ -66,25 +66,4 @@ pub trait PathLookup {
     ) -> Result<(), Self::Error>;
 
     fn finish(&mut self) -> Result<(), Self::Error>;
-}
-
-pub struct ApplyCtx<P: PathLookup> {
-    pub path_lookup: P,
-    pub path_prefix: crate::Path,
-}
-
-impl<P: PathLookup> ApplyCtx<P> {
-    #[must_use]
-    pub fn new(path_lookup: P, path_prefix: crate::Path) -> Self {
-        Self {
-            path_lookup,
-            path_prefix,
-        }
-    }
-
-    #[must_use]
-    pub fn finish(mut self) -> Result<P, P::Error> {
-        self.path_lookup.finish()?;
-        Ok(self.path_lookup)
-    }
 }

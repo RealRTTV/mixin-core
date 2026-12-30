@@ -3,6 +3,7 @@ use proc_macro2::TokenStream;
 use serde::Deserialize;
 use syn::Block;
 use syn::FnModifiers;
+use syn::Ident;
 use syn::ItemFn;
 use syn::Signature;
 use syn::Token;
@@ -89,22 +90,25 @@ impl InjectorItemTrait for InjectInjector {
         _vis: &Visibility,
         _sig: &Signature,
         _modifiers: &FnModifiers,
+        mixin_mod_name: &Ident,
     ) -> Result<(), Self::ApplyError> {
         let name = &self.item_fn.sig.ident;
         block.stmts.insert(
             0,
             parse_quote! {
-                __mixin::#name();
+                #mixin_mod_name::#name();
             },
         );
         Ok(())
     }
 
-    fn into_injector_fn(mut self) -> ItemFn {
-        self.item_fn
+    fn into_injector_fn(&self) -> ItemFn {
+        let mut item_fn = self.item_fn.clone();
+        
+        item_fn
             .attrs
             .retain(|attr| !InjectorItem::is_injector_attr(attr));
-        self.item_fn.vis = syn::Visibility::Public(Token![pub](Span::call_site()));
-        self.item_fn
+        item_fn.vis = syn::Visibility::Public(Token![pub](Span::call_site()));
+        item_fn
     }
 }

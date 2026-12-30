@@ -49,13 +49,13 @@ impl PathLookup for SimpleFakePathLookup {
 
     fn item_at_path(
         &mut self,
-        mut path: Path,
+        path: &Path,
     ) -> Result<AnyItemMut<'_>, Self::Error> {
         if !path.starts_with(&self.base_path) {
-            return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
+            return Err(SimpleFakePathLookupError::InvalidPrefix { path: path.clone(), base_path: self.base_path.clone() });
         }
 
-        path = path.strip_prefix(&self.base_path);
+        let path = path.clone().strip_prefix(&self.base_path);
 
         let item = item_for_path_within_file(path.clone(), &mut self.file)?
             .ok_or(SimpleFakePathLookupError::ItemDidNotExist(path))?;
@@ -64,13 +64,13 @@ impl PathLookup for SimpleFakePathLookup {
 
     fn children_items_at_path(
         &mut self,
-        path: Path,
+        path: &Path,
     ) -> Result<impl Iterator<Item = AnyItemMut<'_>>, Self::Error> {
         if !path.starts_with(&self.base_path) {
-            return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
+            return Err(SimpleFakePathLookupError::InvalidPrefix { path: path.clone(), base_path: self.base_path.clone() });
         }
 
-        let path = path.strip_prefix(&self.base_path);
+        let path = path.clone().strip_prefix(&self.base_path);
 
         Ok(item_for_path_within_file(path.clone(), &mut self.file)?
             .ok_or(SimpleFakePathLookupError::ItemDidNotExist(path))?
