@@ -412,3 +412,24 @@ fn main() {
 "#, "Injected!!!\nHello, world!\n");
 }
 
+#[test]
+fn simple_cancellable() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "get_random_number", at = "HEAD", cancellable = true)]
+fn override_with_four(ci: &mut Option<i32>) {
+    *ci = Some(4);
+}
+"#, r#"
+
+#[must_use]
+fn get_random_number() -> i32 {
+    5
+}
+
+fn main() {
+    println!("{}", get_random_number());
+}
+"#, "4\n");
+}

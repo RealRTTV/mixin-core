@@ -65,7 +65,7 @@ impl<P: PathLookup> ApplyCtx<P> {
             .filter_map(|it| get_namespace_ident(it.into_ref()))
             .collect::<Vec<&syn::Ident>>();
         for suffix in 0_usize.. {
-            let name = format_ident!("__mixincore_injectormixin_num_{suffix}");
+            let name = format_ident!("__mixin_{suffix}");
             if !items.contains(&&name) {
                 return Ok(name);
             }

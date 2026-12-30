@@ -1,7 +1,9 @@
 use proc_macro2::Span;
 use proc_macro2::TokenStream;
+use quote::format_ident;
 use serde::Deserialize;
 use syn::Block;
+use syn::Expr;
 use syn::Ident;
 use syn::ItemFn;
 use syn::Token;
@@ -23,6 +25,7 @@ pub(crate) struct InjectInjector {
     at: At,
     // failsoft: bool,
     priority: i32,
+    cancellable: bool,
 }
 
 impl InjectorItemTrait for InjectInjector {
@@ -50,12 +53,16 @@ impl InjectorItemTrait for InjectInjector {
             // failsoft: bool,
             #[serde(default)]
             priority: i32,
+            #[serde(default)]
+            cancellable: bool,
         }
 
         let InjectAttribute {
             target_functions,
             at,
-            /*failsoft, */ priority,
+            /*failsoft, */
+            priority,
+            cancellable,
         } = from_tokens(attribute_contents).map_err(ParseInjectError::InvalidAttribute)?;
 
         Ok(Self {
@@ -64,6 +71,7 @@ impl InjectorItemTrait for InjectInjector {
             at,
             // failsoft,
             priority,
+            cancellable,
         })
     }
 
@@ -87,11 +95,27 @@ impl InjectorItemTrait for InjectInjector {
         mixin_mod_name: &Ident,
     ) -> Result<(), Self::ApplyError> {
         let name = &self.item_fn.sig.ident;
+
+        let ci_name = format_ident!("{mixin_mod_name}_callback_info");
+
+        let mut args = Vec::<Expr>::new();
+        if self.cancellable {
+            args.push(parse_quote!(&mut #ci_name));
+        }
+
+        let mut stmt = parse_quote!(#mixin_mod_name::#name(#(#args)*););
+
+        if self.cancellable {
+            stmt = parse_quote!({
+                let mut #ci_name = ::core::option::Option::None;
+                #stmt
+                if let ::core::option::Option::Some(#ci_name) = #ci_name { return #ci_name; }
+            });
+        }
+        
         block.stmts.insert(
             0,
-            parse_quote! {
-                #mixin_mod_name::#name();
-            },
+            stmt,
         );
         Ok(())
     }

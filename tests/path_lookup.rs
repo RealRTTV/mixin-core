@@ -126,7 +126,7 @@ fn run_file(file: syn::File, expected_stdout: &str) {
 }
 
 pub(crate) fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
-    env_logger::builder().filter_level(log::LevelFilter::Warn).try_init().unwrap();
+    let _ = env_logger::builder().filter_level(log::LevelFilter::Warn).try_init();
     let file = syn::parse_file(mixins).unwrap();
     let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);
     let mixin_file = ParsedMixinFile::parse_from_file(file).unwrap();
