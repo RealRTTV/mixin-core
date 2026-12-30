@@ -1,5 +1,6 @@
 use proc_macro2::Span;
 use serde::Deserialize;
+use syn::ExprClosure;
 use syn::ImplItem;
 use syn::ImplItemFn;
 use syn::Item;
@@ -8,19 +9,19 @@ use syn::ItemMod;
 use syn::Token;
 use syn::TraitItem;
 use syn::TraitItemFn;
-use syn::Visibility;
 use syn::token::Brace;
 
-use crate::AnyItem;
-use crate::AnyItemMut;
-use crate::PathExt;
 use crate::ctx::ApplyCtx;
 use crate::err::ApplyInjectorError;
 use crate::injectors::item::InjectorItem;
+use crate::syn::AnyItem;
+use crate::syn::AnyItemMut;
 use crate::path_lookup::PathLookup;
+use crate::syn::PathExt;
+use crate::syn::into_block_expr;
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct AtHead;
+pub(crate) struct AtHead;
 
 impl AtHead {
     pub(crate) fn inject<P: PathLookup>(
@@ -31,37 +32,28 @@ impl AtHead {
         for path in injector.functions().into_iter().cloned() {
             let path = ctx.path_prefix.clone().concat(path);
 
-            let mixin_mod_name = ctx.find_mixin_mod_name(&path).map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?;
+            let mixin_mod_name = ctx
+                .find_mixin_mod_name(&path)
+                .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?;
 
-            let (block, vis, sig, modifiers) = match ctx
+            let block = match ctx
                 .path_lookup
                 .item_at_path(&path)
                 .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?
             {
-                AnyItemMut::Item(Item::Fn(ItemFn {
-                    block,
-                    vis,
-                    sig,
-                    modifiers,
-                    ..
-                })) => (block.as_mut(), &*vis, &*sig, &*modifiers),
+                AnyItemMut::Item(Item::Fn(ItemFn { block, .. })) => block.as_mut(),
                 AnyItemMut::Trait(TraitItem::Fn(TraitItemFn {
                     default: Some(block),
-                    sig,
-                    modifiers,
                     ..
-                })) => (block, &Visibility::Inherited, &*sig, &*modifiers),
-                AnyItemMut::Impl(ImplItem::Fn(ImplItemFn {
-                    block,
-                    vis,
-                    sig,
-                    modifiers,
-                    ..
-                })) => (block, &*vis, &*sig, &*modifiers),
+                })) => block,
+                AnyItemMut::Impl(ImplItem::Fn(ImplItemFn { block, .. })) => block,
+                AnyItemMut::Closure(ExprClosure { body, .. }) => {
+                    &mut into_block_expr(body.as_mut()).block
+                }
                 _ => continue, // todo: consider warning if it matched a non-capable item
             };
 
-            injector.inject_at_head(block, vis, sig, modifiers, &mixin_mod_name)?;
+            injector.inject_at_head(block, &mixin_mod_name)?;
             let mixins_module = ItemMod {
                 attrs: vec![],
                 vis: syn::Visibility::Inherited,

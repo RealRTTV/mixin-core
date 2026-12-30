@@ -1,6 +1,7 @@
 mod iter;
 
 use derive_more::From;
+use syn::ExprClosure;
 use syn::File;
 use syn::ImplItem;
 use syn::ImplItemConst;
@@ -23,10 +24,11 @@ use syn::TypePath;
 use syn::spanned::Spanned;
 use syn::token::Brace;
 
-use crate::MatchesExt;
-use crate::PathSegmentInner;
-use crate::TypePathSegment;
 use crate::err::TryInsertItemError;
+use crate::syn::MatchesExt;
+use crate::syn::PathSegmentInner;
+use crate::syn::TypePathSegment;
+use crate::syn::into_block_expr;
 
 /// Refers to any item.
 #[derive(Debug, Clone)]
@@ -35,6 +37,7 @@ pub enum AnyItem {
     Item(Item),
     Trait(TraitItem),
     Impl(ImplItem),
+    Closure(ExprClosure),
     // Struct field
     // Enum variant
     // Union field
@@ -43,11 +46,12 @@ pub enum AnyItem {
 
 /// Immutable reference to any item.
 #[derive(Debug, Copy, Clone)]
-pub enum AnyItemRef<'a> {
+pub(crate) enum AnyItemRef<'a> {
     File(&'a File),
     Item(&'a Item),
     Trait(&'a TraitItem),
     Impl(&'a ImplItem),
+    Closure(&'a ExprClosure),
     // Foreign(&'a ForeignItem),
 }
 
@@ -58,21 +62,23 @@ pub enum AnyItemMut<'a> {
     Item(&'a mut Item),
     Trait(&'a mut TraitItem),
     Impl(&'a mut ImplItem),
+    Closure(&'a mut ExprClosure),
 }
 
 impl AnyItem {
     #[must_use]
-    pub fn as_ref(&self) -> AnyItemRef<'_> {
+    pub(crate) fn as_ref(&self) -> AnyItemRef<'_> {
         match self {
             AnyItem::File(file) => AnyItemRef::File(file),
             AnyItem::Item(item) => AnyItemRef::Item(item),
             AnyItem::Trait(trait_item) => AnyItemRef::Trait(trait_item),
             AnyItem::Impl(impl_item) => AnyItemRef::Impl(impl_item),
+            AnyItem::Closure(closure) => AnyItemRef::Closure(closure),
         }
     }
 
     #[rustfmt::skip]
-    pub fn try_into_item(self) -> Option<Item> {
+    pub(crate) fn try_into_item(self) -> Option<Item> {
         match self {
             AnyItem::File(_) => None,
             AnyItem::Item(item) => Some(item),
@@ -94,7 +100,7 @@ impl AnyItem {
 impl<'a> AnyItemRef<'a> {
     /// Note: Multiple items can match a segment
     #[rustfmt::skip]
-    pub fn matches_segment(&self, segment: &PathSegmentInner) -> bool {
+    pub(crate) fn matches_segment(&self, segment: &PathSegmentInner) -> bool {
         use PathSegmentInner as S;
         use syn::PathArguments as A;
         use syn::PathSegment as sS;
@@ -106,6 +112,7 @@ impl<'a> AnyItemRef<'a> {
                 S::Typical(sS { ident, arguments: A::None }) => ident.matches(&x.ident),
                 S::Typical(sS { ident: _, arguments: A::Parenthesized(_) }) => false,
                 S::Typical(sS { ident, arguments: A::AngleBracketed(angle) }) => ident.matches(&x.ident) && angle.args.matches(&x.generics.params),
+                S::Closure(_) => false,
             },
             Self::Item(Item::ExternCrate(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
             Self::Item(Item::Mod(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
@@ -115,6 +122,7 @@ impl<'a> AnyItemRef<'a> {
                 S::Typical(sS { ident, arguments: A::None }) => ident.matches(&x.ident),
                 S::Typical(sS { ident: _, arguments: A::Parenthesized(_) }) => false,
                 S::Typical(sS { ident, arguments: A::AngleBracketed(angle) }) => ident.matches(&x.ident) && angle.args.matches(&x.generics.params),
+                S::Closure(_) => false,
             },
             Self::Item(Item::Trait(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
             Self::Item(Item::Fn(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.sig.ident),
@@ -122,7 +130,7 @@ impl<'a> AnyItemRef<'a> {
             Self::Item(Item::Impl(x)) => match (x.trait_.as_ref(), segment) {
                 (Some((item_trait, _)), S::Type(TypePathSegment { type_: path_type, trait_: Some(path_trait), .. })) => path_trait.matches(item_trait) && path_type.matches(&x.self_ty),
                 (None, S::Typical(struct_)) => {
-                    dbg!(Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: std::iter::once(struct_.clone()).collect(), }, }).matches(&*x.self_ty))
+                    Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: std::iter::once(struct_.clone()).collect(), }, }).matches(&*x.self_ty)
                 },
                 (None, S::Type(TypePathSegment { type_, as_token: None, .. })) => type_.matches(&x.self_ty),
                 _ => false,
@@ -146,38 +154,42 @@ impl<'a> AnyItemRef<'a> {
             Self::Trait(TraitItem::Type(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
             Self::Trait(TraitItem::Verbatim(_)) => false,
             Self::Trait(_) => false,
+            Self::Closure(_) => matches!(segment, S::Closure(_)),
         }
     }
 
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub(crate) const fn name(&self) -> &'static str {
         match self {
             Self::File(_) => "file",
             Self::Item(_) => "item",
             Self::Trait(_) => "trait",
             Self::Impl(_) => "impl",
+            Self::Closure(_) => "closure",
         }
     }
 }
 
 impl<'a> AnyItemMut<'a> {
     #[must_use]
-    pub fn as_ref(&self) -> AnyItemRef<'_> {
+    pub(crate) fn as_ref(&self) -> AnyItemRef<'_> {
         match self {
             Self::File(x) => AnyItemRef::File(x),
             Self::Item(x) => AnyItemRef::Item(x),
             Self::Trait(x) => AnyItemRef::Trait(x),
             Self::Impl(x) => AnyItemRef::Impl(x),
+            Self::Closure(x) => AnyItemRef::Closure(x),
         }
     }
 
     #[must_use]
-    pub fn into_ref(self) -> AnyItemRef<'a> {
+    pub(crate) fn into_ref(self) -> AnyItemRef<'a> {
         match self {
             Self::File(x) => AnyItemRef::File(x),
             Self::Item(x) => AnyItemRef::Item(x),
             Self::Trait(x) => AnyItemRef::Trait(x),
             Self::Impl(x) => AnyItemRef::Impl(x),
+            Self::Closure(x) => AnyItemRef::Closure(x),
         }
     }
 
@@ -199,7 +211,7 @@ impl<'a> AnyItemMut<'a> {
             (AnyItemMut::Item(Item::Impl(impl_item)), AnyItem::Impl(item)) => impl_item.items.push(item),
             (AnyItemMut::Item(Item::Impl(_)), item) => return Err(TryInsertItemError::Failed { found: item.as_ref().name(), expected: "impl item" }),
 
-            (AnyItemMut::Item(_), _) => return Err(TryInsertItemError::Failed { found: "strange item to insert into", expected: "impl item" }),
+            (AnyItemMut::Item(_), _) => return Err(TryInsertItemError::Failed { found: "unknown regular item", expected: "impl item" }),
 
             (AnyItemMut::Trait(TraitItem::Fn(TraitItemFn { default: Some(block), .. })), AnyItem::Item(item)) => { block.stmts.insert(0, Stmt::Item(item)) },
             (AnyItemMut::Trait(TraitItem::Fn(TraitItemFn { default: None, .. })), AnyItem::Item(_)) => return Err(TryInsertItemError::Failed { found: "trait item fn with no body", expected: "trait item fn with body" }),
@@ -208,6 +220,9 @@ impl<'a> AnyItemMut<'a> {
             (AnyItemMut::Impl(ImplItem::Fn(item_fn)), AnyItem::Item(item)) => item_fn.block.stmts.insert(0, Stmt::Item(item)),
             (AnyItemMut::Impl(ImplItem::Fn(_)), item) => return Err(TryInsertItemError::Failed { found: item.as_ref().name(), expected: "item" }),
             (AnyItemMut::Impl(_), _) => return Err(TryInsertItemError::Failed { found: "non-fn item", expected: "impl fn item" }),
+
+            (AnyItemMut::Closure(ExprClosure { body, .. }), AnyItem::Item(item)) => into_block_expr(body).block.stmts.insert(0, Stmt::Item(item)),
+            (AnyItemMut::Closure(_), item) => return Err(TryInsertItemError::Failed { expected: "item", found: item.as_ref().name() }),
         }
         Ok(())
     }

@@ -1,4 +1,5 @@
 use core::iter::empty;
+use core::iter::once;
 
 use syn::Expr;
 use syn::FnArg;
@@ -18,7 +19,7 @@ use syn::TypeParamBound;
 use syn::WhereClause;
 use syn::WherePredicate;
 
-use crate::AnyItemMut;
+use crate::syn::AnyItemMut;
 
 type Iter<'a> = Box<dyn Iterator<Item = AnyItemMut<'a>> + 'a>;
 
@@ -54,12 +55,7 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
             Box::new(iter_expr(&mut *e.func).chain(e.args.iter_mut().flat_map(iter_expr)))
         }
         Expr::Cast(e) => iter_expr(&mut *e.expr),
-        Expr::Closure(e) => Box::new(
-            e.inputs
-                .iter_mut()
-                .flat_map(iter_pat)
-                .chain(iter_expr(&mut *e.body)),
-        ),
+        Expr::Closure(e) => Box::new(once(AnyItemMut::Closure(e))),
         Expr::Const(e) => iter_block(e.block.stmts.iter_mut()),
         Expr::Continue(_) => Box::new(empty()),
         Expr::Field(e) => iter_expr(&mut *e.base),

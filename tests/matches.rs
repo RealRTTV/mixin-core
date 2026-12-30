@@ -7,8 +7,8 @@ fn matches(a: &str, b: &str) {
 }
 
 fn matches_path(a: &str, b: &str) {
-    let a = syn::parse_str::<mixin_core::Path>(a).unwrap();
-    let b = syn::parse_str::<mixin_core::Path>(b).unwrap();
+    let a = syn::parse_str::<mixin_core::syn::Path>(a).unwrap();
+    let b = syn::parse_str::<mixin_core::syn::Path>(b).unwrap();
     assert!(a.matches(&b), "{a:?} does not match {b:?}");
 }
 

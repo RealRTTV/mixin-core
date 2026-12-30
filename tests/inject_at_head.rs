@@ -341,3 +341,38 @@ fn main() {
 }
 "#, "Injected!!!\nHello, world!\n");
 }
+
+#[test]
+fn inject_at_head_dodge_existing_mixin_local() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "main", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+fn main() {
+    let __mixincore_injectormixin_num_0 = ();
+    
+    println!("Hello, world!");
+}
+"#, "Injected!!!\nHello, world!\n");
+}
+
+#[test]
+fn inject_at_head_of_closure() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "main::#closure#1", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+fn main() {
+    let closure = || println!("Hello, world!");
+    closure();
+}
+"#, "Injected!!!\nHello, world!\n");
+}

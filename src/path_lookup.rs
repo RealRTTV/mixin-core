@@ -1,8 +1,8 @@
 use core::fmt::Display;
 use std::error::Error;
 
-use crate::AnyItem;
-use crate::AnyItemMut;
+use crate::syn::AnyItem;
+use crate::syn::AnyItemMut;
 
 pub trait PathLookup {
     type Error: Error;
@@ -22,10 +22,7 @@ pub trait PathLookup {
     /// ```
     ///
     /// Will fail if the path
-    fn item_at_path(
-        &mut self,
-        path: &crate::Path,
-    ) -> Result<AnyItemMut<'_>, Self::Error>;
+    fn item_at_path(&mut self, path: &crate::syn::Path) -> Result<AnyItemMut<'_>, Self::Error>;
 
     /// Opens a path in the lookup's storage, returning an iterator of the siblings to an item (including the item itself)
     ///
@@ -47,7 +44,7 @@ pub trait PathLookup {
     /// ```
     fn children_items_at_path(
         &mut self,
-        path: &crate::Path,
+        path: &crate::syn::Path,
     ) -> Result<impl Iterator<Item = AnyItemMut<'_>>, Self::Error>;
 
     /// Opens a path in the lookup's storage, inserting an item at the end of it.
@@ -61,7 +58,7 @@ pub trait PathLookup {
     /// path_lookup.insert_item_at_path(parse_quote!(my_dependency), parse_quote!(fn bar() { ... }))?;
     fn insert_item_at_path(
         &mut self,
-        path: crate::Path,
+        path: crate::syn::Path,
         item: AnyItem,
     ) -> Result<(), Self::Error>;
 

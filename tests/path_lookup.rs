@@ -3,35 +3,35 @@
 use std::process::Command;
 
 use base64::prelude::*;
-use mixin_core::AnyItem;
-use mixin_core::AnyItemMut;
-use mixin_core::Path;
-use mixin_core::PathExt;
+use mixin_core::syn::AnyItem;
+use mixin_core::syn::AnyItemMut;
+use mixin_core::syn::Path;
+use mixin_core::syn::PathExt;
 use mixin_core::err::ItemForPathWithinFileError;
 use mixin_core::err::TryInsertItemError;
 use mixin_core::file::ParsedMixinFile;
-use mixin_core::item_for_path_within_file;
+use mixin_core::syn::item_for_path_within_file;
 use mixin_core::path_lookup::PathLookup;
 use quote::ToTokens;
 use syn::File;
 use syn::parse_quote;
 use thiserror::Error;
 
-pub struct SimpleFakePathLookup {
+pub(crate) struct SimpleFakePathLookup {
     base_path: Path,
     file: File,
 }
 
 impl SimpleFakePathLookup {
     #[must_use]
-    pub fn new(base_path: Path, contents: &str) -> Self {
+    pub(crate) fn new(base_path: Path, contents: &str) -> Self {
         let file = syn::parse_file(contents).unwrap();
         Self { base_path, file }
     }
 }
 
 #[derive(Debug, Error)]
-pub enum SimpleFakePathLookupError {
+pub(crate) enum SimpleFakePathLookupError {
     #[error("Unknown path `{}`, expected something starting with `{}`", .path.to_token_stream(), .base_path.to_token_stream())]
     InvalidPrefix { path: Path, base_path: Path },
     #[error("No item exists under {}", .0.to_token_stream())]
@@ -125,7 +125,7 @@ fn run_file(file: syn::File, expected_stdout: &str) {
     assert_eq!(stdout, expected_stdout);
 }
 
-pub fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
+pub(crate) fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
     let file = syn::parse_file(mixins).unwrap();
     let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);
     let mixin_file = ParsedMixinFile::parse_from_file(file).unwrap();

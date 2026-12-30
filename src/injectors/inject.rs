@@ -2,12 +2,9 @@ use proc_macro2::Span;
 use proc_macro2::TokenStream;
 use serde::Deserialize;
 use syn::Block;
-use syn::FnModifiers;
 use syn::Ident;
 use syn::ItemFn;
-use syn::Signature;
 use syn::Token;
-use syn::Visibility;
 use syn::parse_quote;
 
 use crate::at::attr::At;
@@ -19,10 +16,10 @@ use crate::injectors::item::InjectorItemTrait;
 use crate::serde::from_tokens;
 
 #[derive(Debug, Clone)]
-pub struct InjectInjector {
+pub(crate) struct InjectInjector {
     item_fn: syn::ItemFn,
 
-    target_functions: Vec<crate::Path>,
+    target_functions: Vec<crate::syn::Path>,
     at: At,
     // failsoft: bool,
     priority: i32,
@@ -47,7 +44,7 @@ impl InjectorItemTrait for InjectInjector {
                 rename = "function",
                 deserialize_with = "crate::serde::deserialize_one_or_more_syn"
             )]
-            target_functions: Vec<crate::Path>,
+            target_functions: Vec<crate::syn::Path>,
             at: At,
             // #[serde(default)]
             // failsoft: bool,
@@ -78,7 +75,7 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[crate::Path] {
+    fn functions(&self) -> &[crate::syn::Path] {
         &self.target_functions
     }
 
@@ -87,9 +84,6 @@ impl InjectorItemTrait for InjectInjector {
     fn inject_at_head(
         &self,
         block: &mut Block,
-        _vis: &Visibility,
-        _sig: &Signature,
-        _modifiers: &FnModifiers,
         mixin_mod_name: &Ident,
     ) -> Result<(), Self::ApplyError> {
         let name = &self.item_fn.sig.ident;
@@ -104,7 +98,7 @@ impl InjectorItemTrait for InjectInjector {
 
     fn into_injector_fn(&self) -> ItemFn {
         let mut item_fn = self.item_fn.clone();
-        
+
         item_fn
             .attrs
             .retain(|attr| !InjectorItem::is_injector_attr(attr));

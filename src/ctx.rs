@@ -1,17 +1,17 @@
 use quote::format_ident;
 use syn::Item;
 
-use crate::AnyItemRef;
+use crate::syn::AnyItemRef;
 use crate::path_lookup::PathLookup;
 
-pub struct ApplyCtx<P: PathLookup> {
-    pub path_lookup: P,
-    pub path_prefix: crate::Path,
+pub(crate) struct ApplyCtx<P: PathLookup> {
+    pub(crate) path_lookup: P,
+    pub(crate) path_prefix: crate::syn::Path,
 }
 
 impl<P: PathLookup> ApplyCtx<P> {
     #[must_use]
-    pub fn new(path_lookup: P, path_prefix: crate::Path) -> Self {
+    pub(crate) fn new(path_lookup: P, path_prefix: crate::syn::Path) -> Self {
         Self {
             path_lookup,
             path_prefix,
@@ -19,15 +19,15 @@ impl<P: PathLookup> ApplyCtx<P> {
     }
 
     #[must_use]
-    pub fn finish(mut self) -> Result<P, P::Error> {
+    pub(crate) fn finish(mut self) -> Result<P, P::Error> {
         self.path_lookup.finish()?;
         Ok(self.path_lookup)
     }
 
     #[must_use]
-    pub fn find_mixin_mod_name(&mut self, path: &crate::Path) -> Result<syn::Ident, P::Error> {
+    pub(crate) fn find_mixin_mod_name(&mut self, path: &crate::syn::Path) -> Result<syn::Ident, P::Error> {
         /// Gives the [`syn::Ident`] corresponding to name it registers for it's path in the Rust namespace, ex: `struct Foo {}` => `"foo"`.
-        /// 
+        ///
         /// Note: this does not include items like `use`.
         #[must_use]
         fn get_namespace_ident(item: AnyItemRef<'_>) -> Option<&syn::Ident> {
@@ -52,12 +52,17 @@ impl<P: PathLookup> ApplyCtx<P> {
                     Item::Verbatim(_) => return None,
                     _ => return None,
                 },
-                AnyItemRef::Trait(_) => return None, // cannot register a module in a trait
-                AnyItemRef::Impl(_) => return None, // cannot register a module in a trait impl
+                AnyItemRef::Closure(_) => return None, // scopes do not overlap for locals
+                AnyItemRef::Trait(_) => return None,   // cannot define a mod in a trait def
+                AnyItemRef::Impl(_) => return None,    // cannot define a mod in a trait impl
             })
         }
-        
-        let items = self.path_lookup.children_items_at_path(path)?.filter_map(|it| get_namespace_ident(it.into_ref())).collect::<Vec<&syn::Ident>>();
+
+        let items = self
+            .path_lookup
+            .children_items_at_path(path)?
+            .filter_map(|it| get_namespace_ident(it.into_ref()))
+            .collect::<Vec<&syn::Ident>>();
         for suffix in 0_usize.. {
             let name = format_ident!("__mixincore_injectormixin_num_{suffix}");
             if !items.contains(&&name) {

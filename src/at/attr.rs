@@ -8,7 +8,7 @@ use crate::injectors::item::InjectorItem;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
-pub enum At {
+pub(crate) enum At {
     Head(AtHead),
     // Tail(AtTail),
     // Return(AtReturn),
@@ -17,18 +17,18 @@ pub enum At {
 }
 
 // #[derive(Debug, Clone, Deserialize)]
-// pub struct AtTail;
+// pub(crate) struct AtTail;
 //
 // #[derive(Debug, Clone, Deserialize, Default)]
-// pub struct AtReturn {
+// pub(crate) struct AtReturn {
 //     ordinal: Option<usize>,
 // }
 //
 // #[derive(Debug, Clone, Deserialize)]
-// pub struct AtInvoke(PathWithOrdinal);
+// pub(crate) struct AtInvoke(PathWithOrdinal);
 //
 // #[derive(Debug, Clone, Deserialize)]
-// pub struct AtInvokeAssign(PathWithOrdinal);
+// pub(crate) struct AtInvokeAssign(PathWithOrdinal);
 
 impl At {
     pub(crate) fn inject<P: PathLookup>(

@@ -30,7 +30,7 @@ use syn::TypeTraitObject;
 use syn::TypeTuple;
 use syn::punctuated::Punctuated;
 
-pub trait MatchesExt<Rhs=Self> {
+pub trait MatchesExt<Rhs = Self> {
     /// Effectively == but _ / infer is a wildcard.
     fn matches(&self, other: &Rhs) -> bool;
 }
@@ -242,7 +242,10 @@ impl MatchesExt for CapturedParam {
 impl MatchesExt for GenericArgument {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (GenericArgument::Type(Type::Infer(_)), GenericArgument::Type(_) | GenericArgument::Const(_)) => true,
+            (
+                GenericArgument::Type(Type::Infer(_)),
+                GenericArgument::Type(_) | GenericArgument::Const(_),
+            ) => true,
             (GenericArgument::Lifetime(a), GenericArgument::Lifetime(b)) => a.matches(b),
             (GenericArgument::Type(a), GenericArgument::Type(b)) => a.matches(b),
             (GenericArgument::Const(a), GenericArgument::Const(b)) => a.matches(b),
@@ -321,7 +324,7 @@ impl MatchesExt for ReturnType {
     }
 }
 
-impl MatchesExt for crate::Path {
+impl MatchesExt for crate::syn::Path {
     fn matches(&self, other: &Self) -> bool {
         self.segments
             .iter()
@@ -331,25 +334,26 @@ impl MatchesExt for crate::Path {
     }
 }
 
-impl MatchesExt for crate::PathSegmentInner {
+impl MatchesExt for crate::syn::PathSegmentInner {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (crate::PathSegmentInner::Type(a), crate::PathSegmentInner::Type(b)) => {
+            (crate::syn::PathSegmentInner::Type(a), crate::syn::PathSegmentInner::Type(b)) => {
                 a.type_.matches(&b.type_)
                     && a.trait_
                         .as_deref()
                         .zip(b.trait_.as_deref())
                         .is_none_or(|(a, b)| a.matches(b))
             }
-            (crate::PathSegmentInner::Typical(a), crate::PathSegmentInner::Typical(b)) => {
-                a.matches(b)
-            }
+            (
+                crate::syn::PathSegmentInner::Typical(a),
+                crate::syn::PathSegmentInner::Typical(b),
+            ) => a.matches(b),
             _ => false,
         }
     }
 }
 
-impl MatchesExt for crate::PathSegment {
+impl MatchesExt for crate::syn::PathSegment {
     fn matches(&self, other: &Self) -> bool {
         self.inner.matches(&other.inner) && self.ordinal.matches(&other.ordinal)
     }
@@ -369,7 +373,9 @@ impl MatchesExt<GenericParam> for GenericArgument {
     fn matches(&self, other: &GenericParam) -> bool {
         match (self, other) {
             (GenericArgument::Lifetime(a), GenericParam::Lifetime(b)) => a.matches(&b.lifetime),
-            (GenericArgument::Type(Type::Path(a)), GenericParam::Type(b)) => a.path.get_ident().is_some_and(|a| a.matches(&b.ident)), // yeah we aren't implementing a type solver here...
+            (GenericArgument::Type(Type::Path(a)), GenericParam::Type(b)) => {
+                a.path.get_ident().is_some_and(|a| a.matches(&b.ident))
+            } // yeah we aren't implementing a type solver here...
             (GenericArgument::Type(Type::Infer(_)), GenericParam::Const(_)) => true,
             (GenericArgument::Const(_), GenericParam::Const(_)) => true, // yeah, we aren't implementing a type solver here
             _ => false,

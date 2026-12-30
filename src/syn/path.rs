@@ -5,12 +5,13 @@ use derive_syn_parse::Parse;
 use quote::ToTokens;
 use syn::LitInt;
 use syn::Token;
+use syn::custom_keyword;
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 
-use crate::AnyItemMut;
+use crate::syn::AnyItemMut;
 use crate::err::ItemForPathWithinFileError;
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
@@ -29,12 +30,16 @@ pub struct PathSegment {
     pub ordinal: Option<NonZero<usize>>,
 }
 
+custom_keyword!(closure);
+
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
 pub enum PathSegmentInner {
     #[peek(Token![<], name = "<Foo as Bar>")]
     Type(TypePathSegment),
     #[peek_with(|i: ParseStream| i.peek(syn::Ident) || i.peek(syn::Token![_]), name = "Foo")]
     Typical(#[call(parse_regular_path_segment)] syn::PathSegment),
+    #[peek_with(|i: ParseStream| i.peek(Token![#]) && i.peek2(closure), name = "#closure")]
+    Closure(ClosurePathSegment),
 }
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
@@ -45,6 +50,12 @@ pub struct TypePathSegment {
     #[parse_if(as_token.is_some())]
     pub trait_: Option<Box<syn::Path>>,
     pub gt: Token![>],
+}
+
+#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+pub struct ClosurePathSegment {
+    pub hashtag_token: Token![#],
+    pub closure: closure,
 }
 
 /// Stolen from syn because of an edge case with `baz::<Foo as Bar>` being parsed as `baz<Foo as Bar>`
@@ -207,7 +218,7 @@ impl_path_ext!(Path);
 impl_path_ext!(syn::Path);
 
 pub fn item_for_path_within_file<'a>(
-    path: crate::Path,
+    path: crate::syn::Path,
     item: impl Into<AnyItemMut<'a>>,
 ) -> Result<Option<AnyItemMut<'a>>, ItemForPathWithinFileError> {
     fn item_for_path_within_file0<'a>(
@@ -215,7 +226,6 @@ pub fn item_for_path_within_file<'a>(
         item: AnyItemMut<'a>,
     ) -> Result<Option<AnyItemMut<'a>>, ItemForPathWithinFileError> {
         let Some((segment, rest)) = path.split_first() else {
-            dbg!(&item);
             return Ok(Some(item));
         };
 
@@ -232,7 +242,6 @@ pub fn item_for_path_within_file<'a>(
         };
 
         for item in iter2 {
-            dbg!(&item);
             if let Some(matching_item) = item_for_path_within_file0(rest, item)? {
                 if result.replace(matching_item).is_some() {
                     return Err(ItemForPathWithinFileError::MultipleFound);

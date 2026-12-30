@@ -8,7 +8,7 @@ use serde::Deserializer;
 use serde::de::DeserializeOwned;
 use serde::de::Visitor;
 
-pub fn from_tokens<T: DeserializeOwned>(
+pub(crate) fn from_tokens<T: DeserializeOwned>(
     tokens: impl Into<TokenStream>,
 ) -> Result<T, toml::de::Error> {
     let tokens = tokens.into();
@@ -28,7 +28,7 @@ pub fn from_tokens_or_inline<T: DeserializeOwned>(
     }
 }
 
-pub fn deserialize_one_or_more_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
+pub(crate) fn deserialize_one_or_more_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
     deserializer: D,
 ) -> Result<Vec<T>, D::Error> {
     struct OneOrMoreVisitor<T: syn::parse::Parse>(PhantomData<T>);
