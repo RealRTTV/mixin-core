@@ -1,3 +1,4 @@
+use log::warn;
 use proc_macro2::Span;
 use proc_macro2::TokenStream;
 use quote::format_ident;
@@ -6,7 +7,9 @@ use syn::Block;
 use syn::Expr;
 use syn::Ident;
 use syn::ItemFn;
+use syn::Stmt;
 use syn::Token;
+use syn::Type;
 use syn::parse_quote;
 
 use crate::at::attr::At;
@@ -97,25 +100,24 @@ impl InjectorItemTrait for InjectInjector {
         let name = &self.item_fn.sig.ident;
 
         let ci_name = format_ident!("{mixin_mod_name}_callback_info");
-
-        let mut args = Vec::<Expr>::new();
-        if self.cancellable {
-            args.push(parse_quote!(&mut #ci_name));
-        }
-
-        let mut stmt = parse_quote!(#mixin_mod_name::#name(#(#args)*););
+        let mut expr: Expr = parse_quote!(#mixin_mod_name::#name());
 
         if self.cancellable {
-            stmt = parse_quote!({
-                let mut #ci_name = ::core::option::Option::None;
-                #stmt
-                if let ::core::option::Option::Some(#ci_name) = #ci_name { return #ci_name; }
+            if let syn::ReturnType::Type(_, ty) = &self.item_fn.sig.output && let Type::Path(path) = &**ty && path.qself.is_none() && path.path.segments.last().is_some_and(|seg| seg.ident == "Option" && !seg.arguments.is_empty()) {
+                // good
+            } else {
+                // todo: make sure this wraps **inside** `await = true` and `try = true`
+                warn!("Expected an Option for the return type of a cancellable injector, if this is an error due to not actually parsing the underlying type, ignore this.");
+            }
+
+            expr = parse_quote!({
+                if let ::core::option::Option::Some(#ci_name) = #expr { return #ci_name; }
             });
         }
-        
+
         block.stmts.insert(
             0,
-            stmt,
+            Stmt::Expr(expr, Some(Token![;](Span::call_site()))),
         );
         Ok(())
     }

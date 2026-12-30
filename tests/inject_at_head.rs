@@ -418,8 +418,8 @@ fn simple_cancellable() {
 #![mixin(dep)]
 
 #[inject(function = "get_random_number", at = "HEAD", cancellable = true)]
-fn override_with_four(ci: &mut Option<i32>) {
-    *ci = Some(4);
+fn override_with_four() -> Option<i32> {
+    Some(4)
 }
 "#, r#"
 
@@ -432,4 +432,33 @@ fn main() {
     println!("{}", get_random_number());
 }
 "#, "4\n");
+}
+
+#[test]
+fn change_constant_to_work() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "Foo<_>::bar#2", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+
+#[inject(function = "Foo<_>::bar#1", at = "HEAD", cancellable = true)]
+const fn change_to_three() -> Option<usize> {
+    Some(3)
+}
+"#, r#"
+struct Foo<const N: usize>;
+
+impl Foo<{ const fn bar() -> usize { 4 } bar() }> {
+    fn bar() {
+        println!("Hello, world!");
+    }
+}
+
+fn main() {
+    Foo::<3>::bar();
+}
+"#, "Injected!!!\nHello, world!\n");
 }

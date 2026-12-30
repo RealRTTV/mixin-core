@@ -14,6 +14,8 @@ pub(crate) mod serde;
 pub mod syn;
 
 // stage 1
+// todo: make foreign mod work perfectly by making it use #extern
+// todo: add struct & enum fields in paths
 // todo: consider how pub use exports are handled for this crate
 
 // stage 2

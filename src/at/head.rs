@@ -13,6 +13,7 @@ use syn::ItemStatic;
 use syn::Token;
 use syn::TraitItem;
 use syn::TraitItemFn;
+use syn::parse_quote;
 use syn::token::Brace;
 
 use crate::ctx::ApplyCtx;
@@ -69,7 +70,7 @@ impl AtHead {
 
             injector.inject_at_head(block, &mixin_mod_name)?;
             let mixins_module = ItemMod {
-                attrs: vec![],
+                attrs: vec![parse_quote!(#[allow(dead_code)])],
                 vis: syn::Visibility::Inherited,
                 unsafety: None,
                 mod_token: Token![mod](Span::call_site()),
