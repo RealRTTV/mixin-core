@@ -7,6 +7,9 @@ use syn::Item;
 use syn::ItemFn;
 use syn::ItemMod;
 use syn::Token;
+use syn::TraitItem;
+use syn::TraitItemFn;
+use syn::Visibility;
 use syn::token::Brace;
 
 use crate::AnyItem;
@@ -40,14 +43,20 @@ impl AtHead {
                     sig,
                     modifiers,
                     ..
-                })) => (block.as_mut(), vis, sig, modifiers),
+                })) => (block.as_mut(), &*vis, &*sig, &*modifiers),
+                AnyItemMut::Trait(TraitItem::Fn(TraitItemFn {
+                    default: Some(block),
+                    sig,
+                    modifiers,
+                    ..
+                })) => (block, &Visibility::Inherited, &*sig, &*modifiers),
                 AnyItemMut::Impl(ImplItem::Fn(ImplItemFn {
                     block,
                     vis,
                     sig,
                     modifiers,
                     ..
-                })) => (block, vis, sig, modifiers),
+                })) => (block, &*vis, &*sig, &*modifiers),
                 _ => continue, // todo: consider warning if it matched a non-capable item
             };
 

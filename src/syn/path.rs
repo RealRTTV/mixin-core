@@ -215,6 +215,7 @@ pub fn item_for_path_within_file<'a>(
         item: AnyItemMut<'a>,
     ) -> Result<Option<AnyItemMut<'a>>, ItemForPathWithinFileError> {
         let Some((segment, rest)) = path.split_first() else {
+            dbg!(&item);
             return Ok(Some(item));
         };
 
@@ -231,6 +232,7 @@ pub fn item_for_path_within_file<'a>(
         };
 
         for item in iter2 {
+            dbg!(&item);
             if let Some(matching_item) = item_for_path_within_file0(rest, item)? {
                 if result.replace(matching_item).is_some() {
                     return Err(ItemForPathWithinFileError::MultipleFound);

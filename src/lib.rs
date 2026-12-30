@@ -24,7 +24,8 @@ pub use syn::*;
 
 // stage 1
 // todo: make the `__mixin` mod name have a dynamic integer suffix (ex: `__mixin_11`) to not conflict
-// todo: make targets work for for constant items & search through Pat & turbofish constants
+// todo: add closures as items with #closure#1 as their tag
+// todo: consider removing the generic args for a path segment being matched against, just only allow `PathArguments::None`. maybe, maybe not
 // todo: consider how pub use exports are handled for this crate
 
 // stage 2

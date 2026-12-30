@@ -30,9 +30,9 @@ use syn::TypeTraitObject;
 use syn::TypeTuple;
 use syn::punctuated::Punctuated;
 
-pub trait MatchesExt {
+pub trait MatchesExt<Rhs=Self> {
     /// Effectively == but _ / infer is a wildcard.
-    fn matches(&self, other: &Self) -> bool;
+    fn matches(&self, other: &Rhs) -> bool;
 }
 
 impl MatchesExt for TypeArray {
@@ -242,6 +242,7 @@ impl MatchesExt for CapturedParam {
 impl MatchesExt for GenericArgument {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
+            (GenericArgument::Type(Type::Infer(_)), GenericArgument::Type(_) | GenericArgument::Const(_)) => true,
             (GenericArgument::Lifetime(a), GenericArgument::Lifetime(b)) => a.matches(b),
             (GenericArgument::Type(a), GenericArgument::Type(b)) => a.matches(b),
             (GenericArgument::Const(a), GenericArgument::Const(b)) => a.matches(b),
@@ -354,11 +355,23 @@ impl MatchesExt for crate::PathSegment {
     }
 }
 
-impl<T: MatchesExt> MatchesExt for Option<T> {
-    fn matches(&self, other: &Self) -> bool {
+impl<Rhs, T: MatchesExt<Rhs>> MatchesExt<Option<Rhs>> for Option<T> {
+    fn matches(&self, other: &Option<Rhs>) -> bool {
         match (self, other) {
             (None, _) => true,
             (Some(a), Some(b)) => a.matches(b),
+            _ => false,
+        }
+    }
+}
+
+impl MatchesExt<GenericParam> for GenericArgument {
+    fn matches(&self, other: &GenericParam) -> bool {
+        match (self, other) {
+            (GenericArgument::Lifetime(a), GenericParam::Lifetime(b)) => a.matches(&b.lifetime),
+            (GenericArgument::Type(Type::Path(a)), GenericParam::Type(b)) => a.path.get_ident().is_some_and(|a| a.matches(&b.ident)), // yeah we aren't implementing a type solver here...
+            (GenericArgument::Type(Type::Infer(_)), GenericParam::Const(_)) => true,
+            (GenericArgument::Const(_), GenericParam::Const(_)) => true, // yeah, we aren't implementing a type solver here
             _ => false,
         }
     }
@@ -370,14 +383,14 @@ impl MatchesExt for NonZero<usize> {
     }
 }
 
-impl<T: MatchesExt> MatchesExt for Vec<T> {
-    fn matches(&self, other: &Self) -> bool {
+impl<Rhs, T: MatchesExt<Rhs>> MatchesExt<Vec<Rhs>> for Vec<T> {
+    fn matches(&self, other: &Vec<Rhs>) -> bool {
         self.len() == other.len() && self.iter().zip(other.iter()).all(|(a, b)| a.matches(b))
     }
 }
 
-impl<T: MatchesExt, P> MatchesExt for Punctuated<T, P> {
-    fn matches(&self, other: &Self) -> bool {
+impl<Rhs, T: MatchesExt<Rhs>, P, P2> MatchesExt<Punctuated<Rhs, P2>> for Punctuated<T, P> {
+    fn matches(&self, other: &Punctuated<Rhs, P2>) -> bool {
         self.len() == other.len() && self.iter().zip(other.iter()).all(|(a, b)| a.matches(b))
     }
 }

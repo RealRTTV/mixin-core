@@ -15,8 +15,7 @@ fn at_head() {
 fn main() {
     println!("Hello, world!");
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -36,8 +35,7 @@ fn main() {
 
     inner()
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -60,8 +58,7 @@ fn main() {
         2
     };
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -88,8 +85,7 @@ fn main() {
         println!("{}", inner());
     }
 }
-"#,
-"Hello, world!\n");
+"#, "Hello, world!\n");
 }
 
 #[test]
@@ -116,8 +112,7 @@ fn main() {
         println!("{}", inner());
     }
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -141,8 +136,7 @@ impl Foo {
 fn main() {
     Foo::bar();
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -172,8 +166,7 @@ impl<T: Clone> Foo<T> {
 fn main() {
     Foo(core::marker::PhantomData::<i32>).bar();
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -200,8 +193,7 @@ impl<T> core::fmt::Debug for Foo<T> {
 fn main() {
     println!("{:?}", Foo(()));
 }
-"#,
-"Injected!!!\nHello, world!\n");
+"#, "Injected!!!\nHello, world!\n");
 }
 
 #[test]
@@ -227,6 +219,108 @@ fn main() {
         }
     }
 }
-"#,
-"Hello, world!\n");
+"#, "Hello, world!\n");
 }
+
+#[test]
+fn inject_at_two_inner_functions_head() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = ["main::inner#1", "main::inner#2"], at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+fn main() {
+    {
+        fn inner() -> &'static str {
+            "Hello, world!"
+        }
+
+        println!("{}", inner());
+    }
+    {
+        fn inner() -> &'static str {
+            "Hello, world!"
+        }
+
+        println!("{}", inner());
+    }
+}
+"#, "Injected!!!\nHello, world!\nInjected!!!\nHello, world!\n");
+}
+
+#[test]
+fn inject_at_head_trait_default() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "Trait::foo", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+trait Trait {
+    fn foo() { println!("Hello, world!"); }
+}
+
+struct Baz;
+
+impl Trait for Baz {}
+
+fn main() {
+    Baz::foo();
+}
+"#, "Injected!!!\nHello, world!\n");
+}
+
+#[test]
+#[should_panic]
+fn inject_at_head_dodge_generic_arg_1() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "Foo<_>::bar#1", at = "HEAD")]
+const fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+struct Foo<const N: usize>;
+
+impl Foo<{ const fn bar() -> usize { 4 } bar() }> {
+    fn bar() {
+        println!("Hello, world!");
+    }
+}
+
+fn main() {
+    Foo::<4>::bar();
+}
+"#, "Hello, world!\n");
+}
+
+#[test]
+fn inject_at_head_dodge_generic_arg_2() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "Foo<_>::bar#2", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+struct Foo<const N: usize>;
+
+impl Foo<{ const fn bar() -> usize { 4 } bar() }> {
+    fn bar() {
+        println!("Hello, world!");
+    }
+}
+
+fn main() {
+    Foo::<4>::bar();
+}
+"#, "Injected!!!\nHello, world!\n");
+}
+
