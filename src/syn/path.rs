@@ -40,6 +40,8 @@ pub enum PathSegmentInner {
     Typical(#[call(parse_regular_path_segment)] syn::PathSegment),
     #[peek_with(|i: ParseStream| i.peek(Token![#]) && i.peek2(closure), name = "#closure")]
     Closure(ClosurePathSegment),
+    #[peek_with(|i: ParseStream| i.peek(Token![#]) && i.peek2(Token![async]), name = "#async")]
+    Async(AsyncPathSegment),
 }
 
 #[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
@@ -56,6 +58,12 @@ pub struct TypePathSegment {
 pub struct ClosurePathSegment {
     pub hashtag_token: Token![#],
     pub closure: closure,
+}
+
+#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+pub struct AsyncPathSegment {
+    pub hashtag_token: Token![#],
+    pub async_token: Token![async],
 }
 
 /// Stolen from syn because of an edge case with `baz::<Foo as Bar>` being parsed as `baz<Foo as Bar>`

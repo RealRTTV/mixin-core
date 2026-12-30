@@ -42,7 +42,7 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
                 .into_iter()
                 .flat_map(iter_expr),
         ),
-        Expr::Async(e) => iter_block(e.block.stmts.iter_mut()),
+        Expr::Async(e) => Box::new(once(AnyItemMut::Async(e))),
         Expr::Await(e) => Box::new(iter_expr(&mut *e.base)),
         Expr::Binary(e) => Box::new(
             vec![&mut *e.left, &mut *e.right]
@@ -383,8 +383,12 @@ impl<'a> AnyItemMut<'a> {
             })) => Box::new(iter_sig(sig).chain(iter_block(block.stmts.iter_mut()))),
             Self::Impl(ImplItem::Fn(x)) => {
                 Box::new(iter_sig(&mut x.sig).chain(iter_block(x.block.stmts.iter_mut())))
-            }
-            _ => Box::new(empty()),
+            },
+            Self::Closure(closure) => Box::new(closure.inputs.iter_mut().flat_map(iter_pat).chain(iter_return_type(&mut closure.output)).chain(iter_expr(&mut closure.body))),
+            Self::Async(expr_async) => iter_block(expr_async.block.stmts.iter_mut()),
+            Self::Item(_) => Box::new(empty()),
+            Self::Trait(_) => Box::new(empty()),
+            Self::Impl(_) => Box::new(empty()),
         }
     }
 }

@@ -1,11 +1,15 @@
+use log::warn;
 use proc_macro2::Span;
 use serde::Deserialize;
+use syn::ExprAsync;
 use syn::ExprClosure;
 use syn::ImplItem;
 use syn::ImplItemFn;
 use syn::Item;
+use syn::ItemConst;
 use syn::ItemFn;
 use syn::ItemMod;
+use syn::ItemStatic;
 use syn::Token;
 use syn::TraitItem;
 use syn::TraitItemFn;
@@ -14,9 +18,9 @@ use syn::token::Brace;
 use crate::ctx::ApplyCtx;
 use crate::err::ApplyInjectorError;
 use crate::injectors::item::InjectorItem;
+use crate::path_lookup::PathLookup;
 use crate::syn::AnyItem;
 use crate::syn::AnyItemMut;
-use crate::path_lookup::PathLookup;
 use crate::syn::PathExt;
 use crate::syn::into_block_expr;
 
@@ -42,6 +46,12 @@ impl AtHead {
                 .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?
             {
                 AnyItemMut::Item(Item::Fn(ItemFn { block, .. })) => block.as_mut(),
+                AnyItemMut::Item(Item::Const(ItemConst { expr, .. })) => {
+                    &mut into_block_expr(expr).block
+                }
+                AnyItemMut::Item(Item::Static(ItemStatic { expr, .. })) => {
+                    &mut into_block_expr(expr).block
+                }
                 AnyItemMut::Trait(TraitItem::Fn(TraitItemFn {
                     default: Some(block),
                     ..
@@ -49,8 +59,12 @@ impl AtHead {
                 AnyItemMut::Impl(ImplItem::Fn(ImplItemFn { block, .. })) => block,
                 AnyItemMut::Closure(ExprClosure { body, .. }) => {
                     &mut into_block_expr(body.as_mut()).block
+                },
+                AnyItemMut::Async(ExprAsync { block, .. }) => block,
+                item => {
+                    warn!("Attempted to inject in an unknown item: {item:#?}");
+                    continue;
                 }
-                _ => continue, // todo: consider warning if it matched a non-capable item
             };
 
             injector.inject_at_head(block, &mixin_mod_name)?;

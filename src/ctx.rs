@@ -32,7 +32,7 @@ impl<P: PathLookup> ApplyCtx<P> {
         #[must_use]
         fn get_namespace_ident(item: AnyItemRef<'_>) -> Option<&syn::Ident> {
             Some(match item {
-                AnyItemRef::File(_) => return None, // what has child of file?
+                AnyItemRef::File(_) => return None, // what has a child of a file?
                 AnyItemRef::Item(item) => match item {
                     Item::Const(i) => &i.ident,
                     Item::Enum(i) => &i.ident,
@@ -48,13 +48,14 @@ impl<P: PathLookup> ApplyCtx<P> {
                     Item::TraitAlias(i) => &i.ident,
                     Item::Type(i) => &i.ident,
                     Item::Union(i) => &i.ident,
-                    Item::Use(_) => return None, // will shadow the use statement on module creation, no headache necessary
-                    Item::Verbatim(_) => return None,
-                    _ => return None,
+                    Item::Use(_) => return None, // will shadow the use statement on module creation, no headache necessary :)
+                    Item::Verbatim(_) => return None, // no name
+                    _ => return None, // i'd rather not panic
                 },
-                AnyItemRef::Closure(_) => return None, // scopes do not overlap for locals
-                AnyItemRef::Trait(_) => return None,   // cannot define a mod in a trait def
-                AnyItemRef::Impl(_) => return None,    // cannot define a mod in a trait impl
+                AnyItemRef::Closure(_) => return None, // no name
+                AnyItemRef::Trait(_) => return None,   // vacuous case; cannot add a module within a trait
+                AnyItemRef::Impl(_) => return None,    // vacuous case; cannot add a module within an impl
+                AnyItemRef::Async(_) => return None, // no name
             })
         }
 

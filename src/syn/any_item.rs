@@ -1,24 +1,14 @@
 mod iter;
 
 use derive_more::From;
+use syn::ExprAsync;
 use syn::ExprClosure;
 use syn::File;
 use syn::ImplItem;
-use syn::ImplItemConst;
-use syn::ImplItemFn;
-use syn::ImplItemMacro;
-use syn::ImplItemType;
 use syn::Item;
-use syn::ItemConst;
-use syn::ItemFn;
-use syn::ItemMacro;
-use syn::ItemType;
 use syn::Stmt;
 use syn::TraitItem;
-use syn::TraitItemConst;
 use syn::TraitItemFn;
-use syn::TraitItemMacro;
-use syn::TraitItemType;
 use syn::Type;
 use syn::TypePath;
 use syn::spanned::Spanned;
@@ -38,6 +28,7 @@ pub enum AnyItem {
     Trait(TraitItem),
     Impl(ImplItem),
     Closure(ExprClosure),
+    Async(ExprAsync),
     // Struct field
     // Enum variant
     // Union field
@@ -52,6 +43,7 @@ pub(crate) enum AnyItemRef<'a> {
     Trait(&'a TraitItem),
     Impl(&'a ImplItem),
     Closure(&'a ExprClosure),
+    Async(&'a ExprAsync),
     // Foreign(&'a ForeignItem),
 }
 
@@ -63,6 +55,7 @@ pub enum AnyItemMut<'a> {
     Trait(&'a mut TraitItem),
     Impl(&'a mut ImplItem),
     Closure(&'a mut ExprClosure),
+    Async(&'a mut ExprAsync),
 }
 
 impl AnyItem {
@@ -74,25 +67,7 @@ impl AnyItem {
             AnyItem::Trait(trait_item) => AnyItemRef::Trait(trait_item),
             AnyItem::Impl(impl_item) => AnyItemRef::Impl(impl_item),
             AnyItem::Closure(closure) => AnyItemRef::Closure(closure),
-        }
-    }
-
-    #[rustfmt::skip]
-    pub(crate) fn try_into_item(self) -> Option<Item> {
-        match self {
-            AnyItem::File(_) => None,
-            AnyItem::Item(item) => Some(item),
-            AnyItem::Trait(TraitItem::Const(TraitItemConst { attrs, modifiers, const_token, ident, generics, colon_token, ty, default: Some((eq_token, expr)), semi_token  })) => Some(Item::Const(ItemConst { attrs, modifiers, const_token, ident, generics, colon_token, ty: Box::new(ty), semi_token, eq_token, expr: Box::new(expr), vis: syn::Visibility::Inherited })),
-            AnyItem::Trait(TraitItem::Fn(TraitItemFn { attrs, modifiers, sig, default: Some(block), semi_token: _ })) => Some(Item::Fn(ItemFn { attrs, modifiers, sig, block: Box::new(block), vis: syn::Visibility::Inherited })),
-            AnyItem::Trait(TraitItem::Macro(TraitItemMacro { attrs, mac, semi_token })) => Some(Item::Macro(ItemMacro { attrs, mac, semi_token, ident: None })),
-            AnyItem::Trait(TraitItem::Type(TraitItemType { attrs, modifiers, type_token, ident, generics, colon_token: _, bounds: _, default: Some((eq_token, ty)), semi_token  })) => Some(Item::Type(ItemType { attrs, vis: syn::Visibility::Inherited, modifiers, type_token, ident, generics, eq_token, ty: Box::new(ty), semi_token, where_clause_placement: syn::WhereClausePlacement::Early  })),
-            AnyItem::Trait(TraitItem::Verbatim(tokens)) => Some(Item::Verbatim(tokens)),
-            AnyItem::Impl(ImplItem::Const(ImplItemConst { attrs, vis, modifiers, const_token, ident, generics, colon_token, ty, eq_token, expr, semi_token })) => Some(Item::Const(ItemConst { attrs, vis, modifiers, const_token, ident, generics, colon_token, ty: Box::new(ty), eq_token, expr: Box::new(expr), semi_token  })),
-            AnyItem::Impl(ImplItem::Fn(ImplItemFn { attrs, vis, modifiers, sig, block  })) => Some(Item::Fn(ItemFn { attrs, vis, modifiers, sig, block: Box::new(block) })),
-            AnyItem::Impl(ImplItem::Macro(ImplItemMacro { attrs, mac, semi_token  })) => Some(Item::Macro(ItemMacro { attrs, ident: None, mac, semi_token })),
-            AnyItem::Impl(ImplItem::Type(ImplItemType { attrs, vis, modifiers, type_token, ident, generics, eq_token, ty, semi_token  })) => Some(Item::Type(ItemType { attrs, vis, modifiers, type_token, ident, generics, eq_token, ty: Box::new(ty), semi_token, where_clause_placement: syn::WhereClausePlacement::Early })),
-            AnyItem::Impl(ImplItem::Verbatim(tokens)) => Some(Item::Verbatim(tokens)),
-            _ => None,
+            AnyItem::Async(expr_async) => AnyItemRef::Async(expr_async),
         }
     }
 }
@@ -113,6 +88,7 @@ impl<'a> AnyItemRef<'a> {
                 S::Typical(sS { ident: _, arguments: A::Parenthesized(_) }) => false,
                 S::Typical(sS { ident, arguments: A::AngleBracketed(angle) }) => ident.matches(&x.ident) && angle.args.matches(&x.generics.params),
                 S::Closure(_) => false,
+                S::Async(_) => false,
             },
             Self::Item(Item::ExternCrate(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
             Self::Item(Item::Mod(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
@@ -123,6 +99,7 @@ impl<'a> AnyItemRef<'a> {
                 S::Typical(sS { ident: _, arguments: A::Parenthesized(_) }) => false,
                 S::Typical(sS { ident, arguments: A::AngleBracketed(angle) }) => ident.matches(&x.ident) && angle.args.matches(&x.generics.params),
                 S::Closure(_) => false,
+                S::Async(_) => false,
             },
             Self::Item(Item::Trait(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.ident),
             Self::Item(Item::Fn(x)) if let S::Typical(sS { ident, arguments: A::None }) = segment => ident.matches(&x.sig.ident),
@@ -155,6 +132,7 @@ impl<'a> AnyItemRef<'a> {
             Self::Trait(TraitItem::Verbatim(_)) => false,
             Self::Trait(_) => false,
             Self::Closure(_) => matches!(segment, S::Closure(_)),
+            Self::Async(_) => matches!(segment, S::Async(_)),
         }
     }
 
@@ -166,6 +144,7 @@ impl<'a> AnyItemRef<'a> {
             Self::Trait(_) => "trait",
             Self::Impl(_) => "impl",
             Self::Closure(_) => "closure",
+            Self::Async(_) => "async",
         }
     }
 }
@@ -179,6 +158,7 @@ impl<'a> AnyItemMut<'a> {
             Self::Trait(x) => AnyItemRef::Trait(x),
             Self::Impl(x) => AnyItemRef::Impl(x),
             Self::Closure(x) => AnyItemRef::Closure(x),
+            Self::Async(x) => AnyItemRef::Async(x),
         }
     }
 
@@ -190,6 +170,7 @@ impl<'a> AnyItemMut<'a> {
             Self::Trait(x) => AnyItemRef::Trait(x),
             Self::Impl(x) => AnyItemRef::Impl(x),
             Self::Closure(x) => AnyItemRef::Closure(x),
+            Self::Async(x) => AnyItemRef::Async(x),
         }
     }
 
@@ -223,6 +204,9 @@ impl<'a> AnyItemMut<'a> {
 
             (AnyItemMut::Closure(ExprClosure { body, .. }), AnyItem::Item(item)) => into_block_expr(body).block.stmts.insert(0, Stmt::Item(item)),
             (AnyItemMut::Closure(_), item) => return Err(TryInsertItemError::Failed { expected: "item", found: item.as_ref().name() }),
+
+            (AnyItemMut::Async(block), AnyItem::Item(item)) => { block.block.stmts.insert(0, Stmt::Item(item)) },
+            (AnyItemMut::Async(_), item) => return Err(TryInsertItemError::Failed { found: item.as_ref().name(), expected: "item" }),
         }
         Ok(())
     }

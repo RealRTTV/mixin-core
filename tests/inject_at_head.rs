@@ -376,3 +376,39 @@ fn main() {
 }
 "#, "Injected!!!\nHello, world!\n");
 }
+
+#[test]
+fn inject_at_head_of_async() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(function = "main::#async#1", at = "HEAD")]
+fn at_head() {
+    println!("Injected!!!");
+}
+"#, r#"
+use std::{
+    future::{Future, IntoFuture},
+    task::{Context, Poll, Waker}
+};
+
+fn block_on<F: IntoFuture>(fut: F) -> F::Output {
+    let mut fut = core::pin::pin!(fut.into_future());
+
+    let mut context = Context::from_waker(&Waker::noop());
+
+    loop {
+        match fut.as_mut().poll(&mut context) {
+            Poll::Pending => {},
+            Poll::Ready(item) => break item,
+        }
+    }
+}
+
+fn main() {
+    let future = async { println!("Hello, world!") };
+    block_on(future);
+}
+"#, "Injected!!!\nHello, world!\n");
+}
+
