@@ -107,7 +107,7 @@ impl AnyItemRef<'_> {
             Self::Item(Item::Impl(x)) => match (x.trait_.as_ref(), segment) {
                 (Some((item_trait, _)), S::Type(TypePathSegment { type_: path_type, trait_: Some(path_trait), .. })) => path_trait.matches(item_trait) && path_type.matches(&x.self_ty),
                 (None, S::Typical(struct_)) => {
-                    Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: std::iter::once(struct_.clone()).collect(), }, }).matches(&*x.self_ty)
+                    Type::Path(TypePath { attrs: vec![], qself: None, path: syn::Path { leading_colon: None, segments: core::iter::once(struct_.clone()).collect(), }, }).matches(&*x.self_ty)
                 },
                 (None, S::Type(TypePathSegment { type_, as_token: None, .. })) => type_.matches(&x.self_ty),
                 _ => false,

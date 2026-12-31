@@ -103,11 +103,21 @@ impl InjectorItemTrait for InjectInjector {
         let mut expr: Expr = parse_quote!(#mixin_mod_name::#name());
 
         if self.cancellable {
-            if let syn::ReturnType::Type(_, ty) = &self.item_fn.sig.output && let Type::Path(path) = &**ty && path.qself.is_none() && path.path.segments.last().is_some_and(|seg| seg.ident == "Option" && !seg.arguments.is_empty()) {
+            if let syn::ReturnType::Type(_, ty) = &self.item_fn.sig.output
+                && let Type::Path(path) = &**ty
+                && path.qself.is_none()
+                && path
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|seg| seg.ident == "Option" && !seg.arguments.is_empty())
+            {
                 // good
             } else {
                 // todo: make sure this wraps **inside** `await = true` and `try = true`
-                warn!("Expected an Option for the return type of a cancellable injector, if this is an error due to not actually parsing the underlying type, ignore this.");
+                warn!(
+                    "Expected an Option for the return type of a cancellable injector, if this is an error due to not actually parsing the underlying type, ignore this."
+                );
             }
 
             expr = parse_quote!({
@@ -115,10 +125,9 @@ impl InjectorItemTrait for InjectInjector {
             });
         }
 
-        block.stmts.insert(
-            0,
-            Stmt::Expr(expr, Some(Token![;](Span::call_site()))),
-        );
+        block
+            .stmts
+            .insert(0, Stmt::Expr(expr, Some(Token![;](Span::call_site()))));
         Ok(())
     }
 

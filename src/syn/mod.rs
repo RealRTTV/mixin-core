@@ -17,7 +17,7 @@ use syn::token::Brace;
 /// ```rs
 /// fn print(x: &str) { println!("{x}"); }
 /// fn borrow(x: &str) -> &str { x.strip_prefix("h").unwrap_or(x) }
-/// 
+///
 /// fn example_ok() {
 ///     print(borrow(&String::from("hello")));
 /// }

@@ -191,9 +191,7 @@ impl MatchesExt for BoundLifetimes {
 impl MatchesExt for GenericParam {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Lifetime(a), Self::Lifetime(b)) => {
-                a.lifetime.matches(&b.lifetime)
-            }
+            (Self::Lifetime(a), Self::Lifetime(b)) => a.lifetime.matches(&b.lifetime),
             (Self::Type(a), Self::Type(b)) => {
                 a.attrs == b.attrs && a.ident.matches(&b.ident) && a.bounds.matches(&b.bounds)
             }
@@ -220,9 +218,7 @@ impl MatchesExt for TypeParamBound {
                     && a.modifiers == b.modifiers
             }
             (Self::Lifetime(a), Self::Lifetime(b)) => a.matches(b),
-            (Self::PreciseCapture(a), Self::PreciseCapture(b)) => {
-                a.params.matches(&b.params)
-            }
+            (Self::PreciseCapture(a), Self::PreciseCapture(b)) => a.params.matches(&b.params),
             (Self::Verbatim(_), Self::Verbatim(_)) => true,
             _ => false,
         }
@@ -242,10 +238,7 @@ impl MatchesExt for CapturedParam {
 impl MatchesExt for GenericArgument {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (
-                Self::Type(Type::Infer(_)),
-                Self::Type(_) | Self::Const(_),
-            ) => true,
+            (Self::Type(Type::Infer(_)), Self::Type(_) | Self::Const(_)) => true,
             (Self::Lifetime(a), Self::Lifetime(b)) => a.matches(b),
             (Self::Type(a), Self::Type(b)) => a.matches(b),
             (Self::Const(a), Self::Const(b)) => a.matches(b),
@@ -312,11 +305,7 @@ impl MatchesExt for NamedArg {
 impl MatchesExt for ReturnType {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Type(_, a), Self::Default)
-                if matches!(a.as_ref(), Type::Infer(_)) =>
-            {
-                true
-            }
+            (Self::Type(_, a), Self::Default) if matches!(a.as_ref(), Type::Infer(_)) => true,
             (Self::Default, Self::Default) => true,
             (Self::Type(_, a), Self::Type(_, b)) => a.matches(b),
             _ => false,
@@ -344,10 +333,7 @@ impl MatchesExt for crate::syn::PathSegmentInner {
                         .zip(b.trait_.as_deref())
                         .is_none_or(|(a, b)| a.matches(b))
             }
-            (
-                Self::Typical(a),
-                Self::Typical(b),
-            ) => a.matches(b),
+            (Self::Typical(a), Self::Typical(b)) => a.matches(b),
             _ => false,
         }
     }

@@ -1,4 +1,4 @@
-use std::error::Error;
+use core::error::Error;
 
 use proc_macro2::TokenStream;
 use syn::Attribute;
@@ -70,7 +70,10 @@ impl InjectorItem {
 
     #[must_use]
     pub(crate) fn is_injector_attr(attr: &syn::Attribute) -> bool {
-        attr.meta.path().get_ident().is_some_and(|x| x == InjectInjector::IDENT)
+        attr.meta
+            .path()
+            .get_ident()
+            .is_some_and(|x| x == InjectInjector::IDENT)
     }
 
     fn parse_from_fn(item_fn: ItemFn) -> Result<Self, err::ParseInjectorError> {

@@ -1,5 +1,8 @@
-#![allow(clippy::used_underscore_binding, clippy::redundant_closure_call, reason = "derive_syn_parse::Parse")]
-
+#![allow(
+    clippy::used_underscore_binding,
+    clippy::redundant_closure_call,
+    reason = "derive_syn_parse::Parse"
+)]
 
 use core::num::NonZero;
 
@@ -14,8 +17,8 @@ use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 
-use crate::syn::AnyItemMut;
 use crate::err::ItemForPathWithinFileError;
+use crate::syn::AnyItemMut;
 
 #[derive(Debug, Clone, PartialEq, Eq, Parse, ToTokens)]
 pub struct Path {
@@ -254,9 +257,10 @@ pub fn item_for_path_within_file<'a>(
 
         for item in iter2 {
             if let Some(matching_item) = item_for_path_within_file0(rest, item)?
-                && result.replace(matching_item).is_some() {
-                    return Err(ItemForPathWithinFileError::MultipleFound);
-                }
+                && result.replace(matching_item).is_some()
+            {
+                return Err(ItemForPathWithinFileError::MultipleFound);
+            }
         }
 
         Ok(result)

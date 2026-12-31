@@ -60,7 +60,7 @@ impl AtHead {
                 AnyItemMut::Impl(ImplItem::Fn(ImplItemFn { block, .. })) => block,
                 AnyItemMut::Closure(ExprClosure { body, .. }) => {
                     &mut into_block_expr(body.as_mut()).block
-                },
+                }
                 AnyItemMut::Async(ExprAsync { block, .. }) => block,
                 item => {
                     warn!("Attempted to inject in an unknown item: {item:#?}");

@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 use proc_macro2::TokenStream;
 use serde::Deserializer;
@@ -20,7 +20,7 @@ pub fn deserialize_one_or_more_syn<'de, D: Deserializer<'de>, T: syn::parse::Par
     impl<'de2, T: syn::parse::Parse> Visitor<'de2> for OneOrMoreVisitor<T> {
         type Value = Vec<T>;
 
-        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
             write!(
                 formatter,
                 "A list of strings representing paths or a string representing a path"

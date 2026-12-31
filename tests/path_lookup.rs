@@ -3,15 +3,15 @@
 use std::process::Command;
 
 use base64::prelude::*;
+use mixin_core::err::ItemForPathWithinFileError;
+use mixin_core::err::TryInsertItemError;
+use mixin_core::file::ParsedMixinFile;
+use mixin_core::path_lookup::PathLookup;
 use mixin_core::syn::AnyItem;
 use mixin_core::syn::AnyItemMut;
 use mixin_core::syn::Path;
 use mixin_core::syn::PathExt;
-use mixin_core::err::ItemForPathWithinFileError;
-use mixin_core::err::TryInsertItemError;
-use mixin_core::file::ParsedMixinFile;
 use mixin_core::syn::item_for_path_within_file;
-use mixin_core::path_lookup::PathLookup;
 use quote::ToTokens;
 use syn::File;
 use syn::parse_quote;
@@ -47,12 +47,12 @@ pub enum SimpleFakePathLookupError {
 impl PathLookup for SimpleFakePathLookup {
     type Error = SimpleFakePathLookupError;
 
-    fn item_at_path(
-        &mut self,
-        path: &Path,
-    ) -> Result<AnyItemMut<'_>, Self::Error> {
+    fn item_at_path(&mut self, path: &Path) -> Result<AnyItemMut<'_>, Self::Error> {
         if !path.starts_with(&self.base_path) {
-            return Err(SimpleFakePathLookupError::InvalidPrefix { path: path.clone(), base_path: self.base_path.clone() });
+            return Err(SimpleFakePathLookupError::InvalidPrefix {
+                path: path.clone(),
+                base_path: self.base_path.clone(),
+            });
         }
 
         let path = path.clone().strip_prefix(&self.base_path);
@@ -67,7 +67,10 @@ impl PathLookup for SimpleFakePathLookup {
         path: &Path,
     ) -> Result<impl Iterator<Item = AnyItemMut<'_>>, Self::Error> {
         if !path.starts_with(&self.base_path) {
-            return Err(SimpleFakePathLookupError::InvalidPrefix { path: path.clone(), base_path: self.base_path.clone() });
+            return Err(SimpleFakePathLookupError::InvalidPrefix {
+                path: path.clone(),
+                base_path: self.base_path.clone(),
+            });
         }
 
         let path = path.clone().strip_prefix(&self.base_path);
@@ -77,13 +80,12 @@ impl PathLookup for SimpleFakePathLookup {
             .iter_children_mut())
     }
 
-    fn insert_item_at_path(
-        &mut self,
-        path: Path,
-        item: AnyItem,
-    ) -> Result<(), Self::Error> {
+    fn insert_item_at_path(&mut self, path: Path, item: AnyItem) -> Result<(), Self::Error> {
         if !path.starts_with(&self.base_path) {
-            return Err(SimpleFakePathLookupError::InvalidPrefix { path, base_path: self.base_path.clone() });
+            return Err(SimpleFakePathLookupError::InvalidPrefix {
+                path,
+                base_path: self.base_path.clone(),
+            });
         }
 
         let path = path.strip_prefix(&self.base_path);
@@ -92,7 +94,7 @@ impl PathLookup for SimpleFakePathLookup {
             .ok_or(SimpleFakePathLookupError::ItemDidNotExist(path))?;
 
         parent.try_insert_item(item)?;
-        
+
         Ok(())
     }
 
@@ -101,13 +103,16 @@ impl PathLookup for SimpleFakePathLookup {
         Ok(())
     }
 
-    fn custom_err(msg: impl std::fmt::Display) -> Self::Error {
+    fn custom_err(msg: impl core::fmt::Display) -> Self::Error {
         SimpleFakePathLookupError::Custom(msg.to_string())
     }
 }
 
 fn run_file(file: syn::File, expected_stdout: &str) {
-    let filename = format!("mixin-core-test-{}", BASE64_URL_SAFE_NO_PAD.encode(rand::random_iter::<u8>().take(12).collect::<Vec<_>>()));
+    let filename = format!(
+        "mixin-core-test-{}",
+        BASE64_URL_SAFE_NO_PAD.encode(rand::random_iter::<u8>().take(12).collect::<Vec<_>>())
+    );
     let file_contents = prettyplease::unparse(&file);
     std::fs::write(format!("/tmp/{filename}.rs"), file_contents).unwrap();
     let output = Command::new("/bin/bash")
@@ -119,7 +124,10 @@ fn run_file(file: syn::File, expected_stdout: &str) {
         .unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "Mixin Unsuccessful:\nstdout:\n{stdout}\n\nstderr:\n{stderr}");
+    assert!(
+        output.status.success(),
+        "Mixin Unsuccessful:\nstdout:\n{stdout}\n\nstderr:\n{stderr}"
+    );
     assert_eq!(stdout, expected_stdout);
 }
 
@@ -129,7 +137,9 @@ fn run_file(file: syn::File, expected_stdout: &str) {
 /// 3. Fails to compile output file
 /// 4. Wrong output for output file
 pub fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
-    let _ = env_logger::builder().filter_level(log::LevelFilter::Warn).try_init();
+    let _ = env_logger::builder()
+        .filter_level(log::LevelFilter::Warn)
+        .try_init();
     let file = syn::parse_file(mixins).unwrap();
     let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);
     let mixin_file = ParsedMixinFile::parse_from_file(file).unwrap();

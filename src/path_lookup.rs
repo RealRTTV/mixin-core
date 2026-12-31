@@ -1,5 +1,5 @@
+use core::error::Error;
 use core::fmt::Display;
-use std::error::Error;
 
 use crate::syn::AnyItem;
 use crate::syn::AnyItemMut;

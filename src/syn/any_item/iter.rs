@@ -23,7 +23,7 @@ use crate::syn::AnyItemMut;
 
 type Iter<'a> = Box<dyn Iterator<Item = AnyItemMut<'a>> + 'a>;
 
-fn iter_block(stmts: std::slice::IterMut<'_, Stmt>) -> Iter<'_> {
+fn iter_block(stmts: core::slice::IterMut<'_, Stmt>) -> Iter<'_> {
     Box::new(stmts.flat_map(|stmt| match stmt {
         Stmt::Local(Local {
             init: Some(init), ..
@@ -382,8 +382,15 @@ impl<'a> AnyItemMut<'a> {
             })) => Box::new(iter_sig(sig).chain(iter_block(block.stmts.iter_mut()))),
             Self::Impl(ImplItem::Fn(x)) => {
                 Box::new(iter_sig(&mut x.sig).chain(iter_block(x.block.stmts.iter_mut())))
-            },
-            Self::Closure(closure) => Box::new(closure.inputs.iter_mut().flat_map(iter_pat).chain(iter_return_type(&mut closure.output)).chain(iter_expr(&mut closure.body))),
+            }
+            Self::Closure(closure) => Box::new(
+                closure
+                    .inputs
+                    .iter_mut()
+                    .flat_map(iter_pat)
+                    .chain(iter_return_type(&mut closure.output))
+                    .chain(iter_expr(&mut closure.body)),
+            ),
             Self::Async(expr_async) => iter_block(expr_async.block.stmts.iter_mut()),
             Self::Item(_) => Box::new(empty()),
             Self::Trait(_) => Box::new(empty()),

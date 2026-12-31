@@ -1,8 +1,8 @@
 use quote::format_ident;
 use syn::Item;
 
-use crate::syn::AnyItemRef;
 use crate::path_lookup::PathLookup;
+use crate::syn::AnyItemRef;
 
 pub struct ApplyCtx<P: PathLookup> {
     pub(crate) path_lookup: P,
@@ -18,14 +18,15 @@ impl<P: PathLookup> ApplyCtx<P> {
         }
     }
 
-    
     pub(crate) fn finish(mut self) -> Result<P, P::Error> {
         self.path_lookup.finish()?;
         Ok(self.path_lookup)
     }
 
-    
-    pub(crate) fn find_mixin_mod_name(&mut self, path: &crate::syn::Path) -> Result<syn::Ident, P::Error> {
+    pub(crate) fn find_mixin_mod_name(
+        &mut self,
+        path: &crate::syn::Path,
+    ) -> Result<syn::Ident, P::Error> {
         /// Gives the [`syn::Ident`] corresponding to name it registers for it's path in the Rust namespace, ex: `struct Foo {}` => `"foo"`.
         ///
         /// Note: this does not include items like `use`.
@@ -50,11 +51,11 @@ impl<P: PathLookup> ApplyCtx<P> {
                     Item::Union(i) => &i.ident,
                     Item::Use(_) => return None, // will shadow the use statement on module creation, no headache necessary :)
                     Item::Verbatim(_) => return None, // no name
-                    _ => return None, // i'd rather not panic
+                    _ => return None,            // i'd rather not panic
                 },
                 AnyItemRef::Closure(_) => return None, // no name
-                AnyItemRef::Trait(_) => return None,   // vacuous case; cannot add a module within a trait
-                AnyItemRef::Impl(_) => return None,    // vacuous case; cannot add a module within an impl
+                AnyItemRef::Trait(_) => return None, // vacuous case; cannot add a module within a trait
+                AnyItemRef::Impl(_) => return None, // vacuous case; cannot add a module within an impl
                 AnyItemRef::Async(_) => return None, // no name
             })
         }
