@@ -12,12 +12,12 @@ pub trait PathLookup {
     /// Opens a path in the lookup's storage, returning the item associated with that path.
     ///
     /// # Examples
-    /// ```rust
+    /// ```ignore
     /// // my_dependency/src/lib.rs
     /// fn main() { ... }
     /// ```
     ///
-    /// ```rust
+    /// ```ignore
     /// let main_function = path_lookup.item_at_path(syn::parse_quote!(my_dependency::main))?;
     /// ```
     ///
@@ -27,14 +27,14 @@ pub trait PathLookup {
     /// Opens a path in the lookup's storage, returning an iterator of the siblings to an item (including the item itself)
     ///
     /// # Examples
-    /// ```rust
+    /// ```ignore
     /// // my_dependency/src/lib.rs
     /// fn foo() { ... }
     /// fn bar() { ... }
     /// fn baz() { ... }
     /// ```
     ///
-    /// ```rust
+    /// ```ignore
     /// let fn_names =
     ///     path_lookup.children_items_at_path(syn::parse_quote!(my_dependency))?
     ///     .map(|f| f.sig.ident.to_string())
@@ -50,12 +50,12 @@ pub trait PathLookup {
     /// Opens a path in the lookup's storage, inserting an item at the end of it.
     ///
     /// # Examples
-    /// ```rust
+    /// ```ignore
     /// // my_dependency/src/lib.rs
     /// fn foo() { ... }
-    /// ```
     ///
     /// path_lookup.insert_item_at_path(parse_quote!(my_dependency), parse_quote!(fn bar() { ... }))?;
+    /// ```
     fn insert_item_at_path(
         &mut self,
         path: crate::syn::Path,

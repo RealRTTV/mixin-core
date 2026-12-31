@@ -8,7 +8,7 @@ use crate::injectors::item::InjectorItem;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
-pub(crate) enum At {
+pub enum At {
     Head(AtHead),
     // Tail(AtTail),
     // Return(AtReturn),
@@ -37,17 +37,17 @@ impl At {
         ctx: &mut ApplyCtx<P>,
     ) -> Result<(), ApplyInjectorError> {
         match self {
-            At::Head(x) => x.inject(injector, ctx),
-            // At::Tail(x) => todo!(),
-            // At::Return(x) => todo!(),
-            // At::Invoke(x) => todo!(),
-            // At::InvokeAssign(x) => todo!(),
+            Self::Head(x) => x.inject(injector, ctx),
+            // Self::Tail(x) => todo!(),
+            // Self::Return(x) => todo!(),
+            // Self::Invoke(x) => todo!(),
+            // Self::InvokeAssign(x) => todo!(),
         }
     }
 }
 
 impl<'de> Deserialize<'de> for At {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<At, D::Error> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
         enum InlineAt {

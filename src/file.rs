@@ -2,8 +2,8 @@ use crate::ctx::ApplyCtx;
 use crate::err;
 use crate::err::ParseInjectorError;
 use crate::injectors::item::InjectorItem;
-use crate::syn::Path;
 use crate::path_lookup::PathLookup;
+use crate::syn::Path;
 
 #[derive(Debug, Clone)]
 pub struct ParsedMixinFile {
@@ -44,14 +44,12 @@ impl ParsedMixinFile {
     }
 
     pub fn apply<P: PathLookup>(mut self, path_lookup: P) -> Result<P, err::ApplyMixinFileError> {
-        self.injector_items
-            .sort_by(|a, b| b.priority().cmp(&a.priority()));
+        self.injector_items.sort_by_key(InjectorItem::priority);
         let mut ctx = ApplyCtx::new(path_lookup, self.target);
         for injector in self.injector_items {
             injector.inject(&mut ctx)?;
         }
-        Ok(ctx
-            .finish()
-            .map_err(|e| err::ApplyMixinFileError::Finish(e.to_string()))?)
+        ctx.finish()
+            .map_err(|e| err::ApplyMixinFileError::Finish(e.to_string()))
     }
 }

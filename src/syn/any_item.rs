@@ -37,7 +37,7 @@ pub enum AnyItem {
 
 /// Immutable reference to any item.
 #[derive(Debug, Copy, Clone)]
-pub(crate) enum AnyItemRef<'a> {
+pub enum AnyItemRef<'a> {
     File(&'a File),
     Item(&'a Item),
     Trait(&'a TraitItem),
@@ -62,17 +62,17 @@ impl AnyItem {
     #[must_use]
     pub(crate) fn as_ref(&self) -> AnyItemRef<'_> {
         match self {
-            AnyItem::File(file) => AnyItemRef::File(file),
-            AnyItem::Item(item) => AnyItemRef::Item(item),
-            AnyItem::Trait(trait_item) => AnyItemRef::Trait(trait_item),
-            AnyItem::Impl(impl_item) => AnyItemRef::Impl(impl_item),
-            AnyItem::Closure(closure) => AnyItemRef::Closure(closure),
-            AnyItem::Async(expr_async) => AnyItemRef::Async(expr_async),
+            Self::File(file) => AnyItemRef::File(file),
+            Self::Item(item) => AnyItemRef::Item(item),
+            Self::Trait(trait_item) => AnyItemRef::Trait(trait_item),
+            Self::Impl(impl_item) => AnyItemRef::Impl(impl_item),
+            Self::Closure(closure) => AnyItemRef::Closure(closure),
+            Self::Async(expr_async) => AnyItemRef::Async(expr_async),
         }
     }
 }
 
-impl<'a> AnyItemRef<'a> {
+impl AnyItemRef<'_> {
     /// Note: Multiple items can match a segment
     #[rustfmt::skip]
     pub(crate) fn matches_segment(&self, segment: &PathSegmentInner) -> bool {

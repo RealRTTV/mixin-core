@@ -1,11 +1,11 @@
 pub(crate) mod at {
-    pub(crate) mod attr;
-    pub(crate) mod head;
+    pub mod attr;
+    pub mod head;
 }
 pub mod file;
 pub(crate) mod injectors {
-    pub(crate) mod inject;
-    pub(crate) mod item;
+    pub mod inject;
+    pub mod item;
 }
 pub(crate) mod ctx;
 pub mod err;
@@ -14,8 +14,9 @@ pub(crate) mod serde;
 pub mod syn;
 
 // stage 1
+// todo: copy moves over
 // todo: make foreign mod work perfectly by making it use #extern
-// todo: add struct & enum fields in paths
+// todo: add struct, union & enum fields in paths
 // todo: consider how pub use exports are handled for this crate
 
 // stage 2

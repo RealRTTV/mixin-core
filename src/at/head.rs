@@ -26,7 +26,7 @@ use crate::syn::PathExt;
 use crate::syn::into_block_expr;
 
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct AtHead;
+pub struct AtHead;
 
 impl AtHead {
     pub(crate) fn inject<P: PathLookup>(
@@ -34,7 +34,7 @@ impl AtHead {
         injector: InjectorItem,
         ctx: &mut ApplyCtx<P>,
     ) -> Result<(), ApplyInjectorError> {
-        for path in injector.functions().into_iter().cloned() {
+        for path in injector.functions().iter().cloned() {
             let path = ctx.path_prefix.clone().concat(path);
 
             let mixin_mod_name = ctx
@@ -77,7 +77,7 @@ impl AtHead {
                 ident: mixin_mod_name,
                 content: Some((
                     Brace(Span::call_site()),
-                    vec![Item::Fn(injector.into_injector_fn())],
+                    vec![Item::Fn(injector.injector_fn())],
                 )),
                 semi: Some(Token![;](Span::call_site())),
             };

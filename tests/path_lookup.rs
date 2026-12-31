@@ -17,7 +17,7 @@ use syn::File;
 use syn::parse_quote;
 use thiserror::Error;
 
-pub(crate) struct SimpleFakePathLookup {
+pub struct SimpleFakePathLookup {
     base_path: Path,
     file: File,
 }
@@ -31,7 +31,7 @@ impl SimpleFakePathLookup {
 }
 
 #[derive(Debug, Error)]
-pub(crate) enum SimpleFakePathLookupError {
+pub enum SimpleFakePathLookupError {
     #[error("Unknown path `{}`, expected something starting with `{}`", .path.to_token_stream(), .base_path.to_token_stream())]
     InvalidPrefix { path: Path, base_path: Path },
     #[error("No item exists under {}", .0.to_token_stream())]
@@ -107,7 +107,7 @@ impl PathLookup for SimpleFakePathLookup {
 }
 
 fn run_file(file: syn::File, expected_stdout: &str) {
-    let filename = format!("mixin-core-test-{}", BASE64_URL_SAFE_NO_PAD.encode(&rand::random_iter::<u8>().take(12).collect::<Vec<_>>()));
+    let filename = format!("mixin-core-test-{}", BASE64_URL_SAFE_NO_PAD.encode(rand::random_iter::<u8>().take(12).collect::<Vec<_>>()));
     let file_contents = prettyplease::unparse(&file);
     std::fs::write(format!("/tmp/{filename}.rs"), file_contents).unwrap();
     let output = Command::new("/bin/bash")
@@ -119,13 +119,16 @@ fn run_file(file: syn::File, expected_stdout: &str) {
         .unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    if !output.status.success() {
-        panic!("Mixin Unsuccessful:\nstdout:\n{stdout}\n\nstderr:\n{stderr}");
-    }
+    assert!(output.status.success(), "Mixin Unsuccessful:\nstdout:\n{stdout}\n\nstderr:\n{stderr}");
     assert_eq!(stdout, expected_stdout);
 }
 
-pub(crate) fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
+/// # Panics
+/// 1. Fails to parse mixin file
+/// 2. Fails to apply mixin file
+/// 3. Fails to compile output file
+/// 4. Wrong output for output file
+pub fn try_apply_mixin(mixins: &str, src: &str, expected_output: &str) {
     let _ = env_logger::builder().filter_level(log::LevelFilter::Warn).try_init();
     let file = syn::parse_file(mixins).unwrap();
     let source_file = SimpleFakePathLookup::new(parse_quote!(dep), src);

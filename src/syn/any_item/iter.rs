@@ -23,7 +23,7 @@ use crate::syn::AnyItemMut;
 
 type Iter<'a> = Box<dyn Iterator<Item = AnyItemMut<'a>> + 'a>;
 
-fn iter_block<'a>(stmts: std::slice::IterMut<'a, Stmt>) -> Iter<'a> {
+fn iter_block(stmts: std::slice::IterMut<'_, Stmt>) -> Iter<'_> {
     Box::new(stmts.flat_map(|stmt| match stmt {
         Stmt::Local(Local {
             init: Some(init), ..
@@ -34,7 +34,7 @@ fn iter_block<'a>(stmts: std::slice::IterMut<'a, Stmt>) -> Iter<'a> {
     }))
 }
 
-fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
+fn iter_expr(expr: &mut Expr) -> Iter<'_> {
     match expr {
         Expr::Array(e) => Box::new(e.elems.iter_mut().flat_map(iter_expr)),
         Expr::Assign(e) => Box::new(
@@ -43,7 +43,7 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
                 .flat_map(iter_expr),
         ),
         Expr::Async(e) => Box::new(once(AnyItemMut::Async(e))),
-        Expr::Await(e) => Box::new(iter_expr(&mut *e.base)),
+        Expr::Await(e) => Box::new(iter_expr(&mut e.base)),
         Expr::Binary(e) => Box::new(
             vec![&mut *e.left, &mut *e.right]
                 .into_iter()
@@ -52,21 +52,21 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
         Expr::Block(e) => iter_block(e.block.stmts.iter_mut()),
         Expr::Break(e) => Box::new(e.expr.as_deref_mut().into_iter().flat_map(iter_expr)),
         Expr::Call(e) => {
-            Box::new(iter_expr(&mut *e.func).chain(e.args.iter_mut().flat_map(iter_expr)))
+            Box::new(iter_expr(&mut e.func).chain(e.args.iter_mut().flat_map(iter_expr)))
         }
-        Expr::Cast(e) => iter_expr(&mut *e.expr),
+        Expr::Cast(e) => iter_expr(&mut e.expr),
         Expr::Closure(e) => Box::new(once(AnyItemMut::Closure(e))),
         Expr::Const(e) => iter_block(e.block.stmts.iter_mut()),
         Expr::Continue(_) => Box::new(empty()),
-        Expr::Field(e) => iter_expr(&mut *e.base),
+        Expr::Field(e) => iter_expr(&mut e.base),
         Expr::ForLoop(e) => Box::new(
             iter_pat(&mut e.pat)
-                .chain(iter_expr(&mut *e.expr))
+                .chain(iter_expr(&mut e.expr))
                 .chain(iter_block(e.body.stmts.iter_mut())),
         ),
-        Expr::Group(e) => iter_expr(&mut *e.expr),
+        Expr::Group(e) => iter_expr(&mut e.expr),
         Expr::If(e) => Box::new(
-            iter_expr(&mut *e.cond)
+            iter_expr(&mut e.cond)
                 .chain(iter_block(e.then_branch.stmts.iter_mut()))
                 .chain(e.else_branch.iter_mut().flat_map(|(_, x)| iter_expr(x))),
         ),
@@ -76,7 +76,7 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
                 .flat_map(iter_expr),
         ),
         Expr::Infer(_) => Box::new(empty()),
-        Expr::Let(e) => Box::new(iter_pat(&mut e.pat).chain(iter_expr(&mut *e.expr))),
+        Expr::Let(e) => Box::new(iter_pat(&mut e.pat).chain(iter_expr(&mut e.expr))),
         Expr::Lit(_) => Box::new(empty()),
         Expr::Loop(e) => iter_block(e.body.stmts.iter_mut()),
         Expr::Macro(_) => Box::new(empty()),
@@ -84,11 +84,11 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
             iter_expr(&mut e.expr).chain(
                 e.arms
                     .iter_mut()
-                    .flat_map(|arm| iter_pat(&mut arm.pat).chain(iter_expr(&mut *arm.body))),
+                    .flat_map(|arm| iter_pat(&mut arm.pat).chain(iter_expr(&mut arm.body))),
             ),
         ),
         Expr::MethodCall(e) => Box::new(
-            iter_expr(&mut *e.receiver)
+            iter_expr(&mut e.receiver)
                 .chain(
                     e.turbofish
                         .iter_mut()
@@ -96,7 +96,7 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
                 )
                 .chain(e.args.iter_mut().flat_map(iter_expr)),
         ),
-        Expr::Paren(e) => iter_expr(&mut *e.expr),
+        Expr::Paren(e) => iter_expr(&mut e.expr),
         Expr::Path(e) => Box::new(
             e.qself
                 .iter_mut()
@@ -110,9 +110,9 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
                 .flat_map(iter_expr)
                 .chain(e.end.as_deref_mut().into_iter().flat_map(iter_expr)),
         ),
-        Expr::RawAddr(e) => iter_expr(&mut *e.expr),
-        Expr::Reference(e) => iter_expr(&mut *e.expr),
-        Expr::Repeat(e) => Box::new(iter_expr(&mut *e.expr).chain(iter_expr(&mut *e.len))),
+        Expr::RawAddr(e) => iter_expr(&mut e.expr),
+        Expr::Reference(e) => iter_expr(&mut e.expr),
+        Expr::Repeat(e) => Box::new(iter_expr(&mut e.expr).chain(iter_expr(&mut e.len))),
         Expr::Return(e) => Box::new(e.expr.as_deref_mut().into_iter().flat_map(iter_expr)),
         Expr::Struct(e) => Box::new(
             e.qself
@@ -122,21 +122,21 @@ fn iter_expr<'a>(expr: &'a mut Expr) -> Iter<'a> {
                 .chain(e.fields.iter_mut().flat_map(|e| iter_expr(&mut e.expr)))
                 .chain(e.rest.as_deref_mut().into_iter().flat_map(iter_expr)),
         ),
-        Expr::Try(e) => iter_expr(&mut *e.expr),
+        Expr::Try(e) => iter_expr(&mut e.expr),
         Expr::TryBlock(e) => iter_block(e.block.stmts.iter_mut()),
         Expr::Tuple(e) => Box::new(e.elems.iter_mut().flat_map(iter_expr)),
-        Expr::Unary(e) => iter_expr(&mut *e.expr),
+        Expr::Unary(e) => iter_expr(&mut e.expr),
         Expr::Unsafe(e) => iter_block(e.block.stmts.iter_mut()),
         Expr::Verbatim(_) => Box::new(empty()),
         Expr::While(e) => {
-            Box::new(iter_expr(&mut *e.cond).chain(iter_block(e.body.stmts.iter_mut())))
+            Box::new(iter_expr(&mut e.cond).chain(iter_block(e.body.stmts.iter_mut())))
         }
         Expr::Yield(e) => Box::new(e.expr.as_deref_mut().into_iter().flat_map(iter_expr)),
         _ => Box::new(empty()),
     }
 }
 
-fn iter_pat<'a>(pat: &'a mut Pat) -> Iter<'a> {
+fn iter_pat(pat: &mut Pat) -> Iter<'_> {
     match pat {
         Pat::Const(p) => iter_block(p.block.stmts.iter_mut()),
         Pat::Guard(p) => Box::new(iter_pat(&mut p.pat).chain(iter_expr(&mut p.guard))),
@@ -182,7 +182,7 @@ fn iter_pat<'a>(pat: &'a mut Pat) -> Iter<'a> {
     }
 }
 
-fn iter_generic_param<'a>(generic: &'a mut GenericParam) -> Iter<'a> {
+fn iter_generic_param(generic: &mut GenericParam) -> Iter<'_> {
     match generic {
         GenericParam::Lifetime(_) => Box::new(empty()),
         GenericParam::Type(t) => {
@@ -202,14 +202,14 @@ fn iter_generic_param<'a>(generic: &'a mut GenericParam) -> Iter<'a> {
     }
 }
 
-fn iter_return_type<'a>(return_type: &'a mut ReturnType) -> Iter<'a> {
+fn iter_return_type(return_type: &mut ReturnType) -> Iter<'_> {
     match return_type {
         ReturnType::Default => Box::new(empty()),
         ReturnType::Type(_, ty) => iter_type(ty),
     }
 }
 
-fn iter_path_segment<'a>(segment: &'a mut syn::PathSegment) -> Iter<'a> {
+fn iter_path_segment(segment: &mut syn::PathSegment) -> Iter<'_> {
     match &mut segment.arguments {
         syn::PathArguments::Parenthesized(paren) => Box::new(
             paren
@@ -225,7 +225,7 @@ fn iter_path_segment<'a>(segment: &'a mut syn::PathSegment) -> Iter<'a> {
     }
 }
 
-fn iter_generic_argument<'a>(arg: &'a mut syn::GenericArgument) -> Iter<'a> {
+fn iter_generic_argument(arg: &mut syn::GenericArgument) -> Iter<'_> {
     match arg {
         syn::GenericArgument::Lifetime(_) => Box::new(empty()),
         syn::GenericArgument::Type(ty) => iter_type(ty),
@@ -255,7 +255,7 @@ fn iter_generic_argument<'a>(arg: &'a mut syn::GenericArgument) -> Iter<'a> {
     }
 }
 
-fn iter_type_param_bound<'a>(type_param_bound: &'a mut TypeParamBound) -> Iter<'a> {
+fn iter_type_param_bound(type_param_bound: &mut TypeParamBound) -> Iter<'_> {
     match type_param_bound {
         TypeParamBound::Trait(t) => Box::new(
             t.lifetimes
@@ -270,7 +270,7 @@ fn iter_type_param_bound<'a>(type_param_bound: &'a mut TypeParamBound) -> Iter<'
     }
 }
 
-fn iter_sig<'a>(sig: &'a mut Signature) -> impl Iterator<Item = AnyItemMut<'a>> {
+fn iter_sig(sig: &mut Signature) -> impl Iterator<Item = AnyItemMut<'_>> {
     sig.generics
         .params
         .iter_mut()
@@ -305,9 +305,9 @@ fn iter_where<'a>(
     })
 }
 
-fn iter_type<'a>(ty: &'a mut Type) -> Iter<'a> {
+fn iter_type(ty: &mut Type) -> Iter<'_> {
     match ty {
-        Type::Array(t) => Box::new(iter_type(&mut *t.elem).chain(iter_expr(&mut t.len))),
+        Type::Array(t) => Box::new(iter_type(&mut t.elem).chain(iter_expr(&mut t.len))),
         Type::FnPtr(t) => Box::new(
             t.lifetimes
                 .iter_mut()
@@ -315,7 +315,7 @@ fn iter_type<'a>(ty: &'a mut Type) -> Iter<'a> {
                 .chain(t.inputs.iter_mut().flat_map(|a| iter_type(&mut a.ty)))
                 .chain(iter_return_type(&mut t.output)),
         ),
-        Type::Group(t) => iter_type(&mut *t.elem),
+        Type::Group(t) => iter_type(&mut t.elem),
         Type::ImplTrait(t) => Box::new(t.bounds.iter_mut().flat_map(iter_type_param_bound)),
         Type::Infer(_) => Box::new(empty()),
         Type::Macro(_) => Box::new(empty()),
@@ -338,8 +338,7 @@ fn iter_type<'a>(ty: &'a mut Type) -> Iter<'a> {
 }
 
 impl<'a> AnyItemMut<'a> {
-    #[must_use]
-    pub fn iter_children_mut(self) -> Box<dyn Iterator<Item = AnyItemMut<'a>> + 'a> {
+    pub fn iter_children_mut(self) -> Box<dyn Iterator<Item = Self> + 'a> {
         match self {
             Self::File(file) => Box::new(file.items.iter_mut().map(Self::Item)),
             Self::Item(Item::Const(x)) => Box::new(
@@ -375,7 +374,7 @@ impl<'a> AnyItemMut<'a> {
             Self::Item(Item::Mod(ItemMod {
                 content: Some((_, items)),
                 ..
-            })) => Box::new(items.into_iter().map(Self::Item)),
+            })) => Box::new(items.iter_mut().map(Self::Item)),
             Self::Trait(TraitItem::Fn(TraitItemFn {
                 default: Some(block),
                 sig,

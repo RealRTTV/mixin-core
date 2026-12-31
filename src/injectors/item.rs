@@ -18,11 +18,11 @@ use crate::injectors::inject::InjectInjector;
 use crate::path_lookup::PathLookup;
 
 #[derive(Debug, Clone)]
-pub(crate) enum InjectorItem {
+pub enum InjectorItem {
     Inject(InjectInjector),
 }
 
-pub(crate) trait InjectorItemTrait {
+pub trait InjectorItemTrait {
     const IDENT: &str;
 
     type ParseError: Error + Into<ParseInjectorError>;
@@ -51,15 +51,15 @@ pub(crate) trait InjectorItemTrait {
         mixin_mod_name: &Ident,
     ) -> Result<(), Self::ApplyError>;
 
-    fn into_injector_fn(&self) -> ItemFn;
+    fn injector_fn(&self) -> ItemFn;
 }
 
 impl InjectorItem {
     pub(crate) fn parse_from_item(item: syn::Item) -> Result<Self, err::ParseInjectorError> {
         Ok(match item {
             Item::Fn(item_fn) => {
-                if item_fn.attrs.iter().any(InjectorItem::is_injector_attr) {
-                    InjectorItem::parse_from_fn(item_fn)?
+                if item_fn.attrs.iter().any(Self::is_injector_attr) {
+                    Self::parse_from_fn(item_fn)?
                 } else {
                     todo!()
                 }
@@ -70,11 +70,7 @@ impl InjectorItem {
 
     #[must_use]
     pub(crate) fn is_injector_attr(attr: &syn::Attribute) -> bool {
-        if let Some(ident) = attr.meta.path().get_ident() {
-            matches!(&*ident.to_string(), InjectInjector::IDENT)
-        } else {
-            false
-        }
+        attr.meta.path().get_ident().is_some_and(|x| x == InjectInjector::IDENT)
     }
 
     fn parse_from_fn(item_fn: ItemFn) -> Result<Self, err::ParseInjectorError> {
@@ -92,7 +88,7 @@ impl InjectorItem {
         };
         let ident = path.get_ident().expect("Expected path to be an ident");
         Ok(match &*ident.to_string() {
-            InjectInjector::IDENT => InjectorItem::Inject(
+            InjectInjector::IDENT => Self::Inject(
                 InjectInjector::parse_from_fn(item_fn, tokens)
                     .map_err(Into::<err::ParseInjectorError>::into)?,
             ),
@@ -114,21 +110,21 @@ impl InjectorItem {
     #[must_use]
     pub(crate) fn priority(&self) -> i32 {
         match self {
-            InjectorItem::Inject(x) => x.priority(),
+            Self::Inject(x) => x.priority(),
         }
     }
 
     #[must_use]
     pub(crate) fn at(&self) -> &At {
         match self {
-            InjectorItem::Inject(x) => x.at(),
+            Self::Inject(x) => x.at(),
         }
     }
 
     #[must_use]
     pub(crate) fn functions(&self) -> &[crate::syn::Path] {
         match self {
-            InjectorItem::Inject(x) => x.functions(),
+            Self::Inject(x) => x.functions(),
         }
     }
 
@@ -137,15 +133,16 @@ impl InjectorItem {
         block: &mut Block,
         mixin_mod_name: &Ident,
     ) -> Result<(), err::ApplyInjectorError> {
-        Ok(match self {
-            InjectorItem::Inject(x) => x.inject_at_head(block, mixin_mod_name)?,
-        })
+        let _: () = match self {
+            Self::Inject(x) => x.inject_at_head(block, mixin_mod_name)?,
+        };
+        Ok(())
     }
 
     #[must_use]
-    pub(crate) fn into_injector_fn(&self) -> ItemFn {
+    pub(crate) fn injector_fn(&self) -> ItemFn {
         match self {
-            InjectorItem::Inject(x) => x.into_injector_fn(),
+            Self::Inject(x) => x.injector_fn(),
         }
     }
 }

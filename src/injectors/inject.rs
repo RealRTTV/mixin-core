@@ -21,7 +21,7 @@ use crate::injectors::item::InjectorItemTrait;
 use crate::serde::from_tokens;
 
 #[derive(Debug, Clone)]
-pub(crate) struct InjectInjector {
+pub struct InjectInjector {
     item_fn: syn::ItemFn,
 
     target_functions: Vec<crate::syn::Path>,
@@ -122,7 +122,7 @@ impl InjectorItemTrait for InjectInjector {
         Ok(())
     }
 
-    fn into_injector_fn(&self) -> ItemFn {
+    fn injector_fn(&self) -> ItemFn {
         let mut item_fn = self.item_fn.clone();
 
         item_fn

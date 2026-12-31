@@ -150,21 +150,21 @@ impl MatchesExt for TypeTuple {
 impl MatchesExt for Type {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (Type::Array(lhs), Type::Array(rhs)) => lhs.matches(rhs),
-            (Type::FnPtr(lhs), Type::FnPtr(rhs)) => lhs.matches(rhs),
-            (Type::Group(lhs), Type::Group(rhs)) => lhs.elem.matches(&rhs.elem),
-            (Type::ImplTrait(lhs), Type::ImplTrait(rhs)) => lhs.matches(rhs),
-            (Type::Infer(_), _) => true,
-            (Type::Macro(lhs), Type::Macro(rhs)) => lhs == rhs,
-            (Type::Never(lhs), Type::Never(rhs)) => lhs == rhs,
-            (Type::Paren(lhs), Type::Paren(rhs)) => lhs.elem.matches(&rhs.elem),
-            (Type::Path(lhs), Type::Path(rhs)) => lhs.matches(&rhs),
-            (Type::Ptr(lhs), Type::Ptr(rhs)) => lhs.matches(&rhs),
-            (Type::Reference(lhs), Type::Reference(rhs)) => lhs.matches(&rhs),
-            (Type::Slice(lhs), Type::Slice(rhs)) => lhs.matches(&rhs),
-            (Type::TraitObject(lhs), Type::TraitObject(rhs)) => lhs.matches(&rhs),
-            (Type::Tuple(lhs), Type::Tuple(rhs)) => lhs.matches(&rhs),
-            (Type::Verbatim(_), Type::Verbatim(_)) => true,
+            (Self::Array(lhs), Self::Array(rhs)) => lhs.matches(rhs),
+            (Self::FnPtr(lhs), Self::FnPtr(rhs)) => lhs.matches(rhs),
+            (Self::Group(lhs), Self::Group(rhs)) => lhs.elem.matches(&rhs.elem),
+            (Self::ImplTrait(lhs), Self::ImplTrait(rhs)) => lhs.matches(rhs),
+            (Self::Infer(_), _) => true,
+            (Self::Macro(lhs), Self::Macro(rhs)) => lhs == rhs,
+            (Self::Never(lhs), Self::Never(rhs)) => lhs == rhs,
+            (Self::Paren(lhs), Self::Paren(rhs)) => lhs.elem.matches(&rhs.elem),
+            (Self::Path(lhs), Self::Path(rhs)) => lhs.matches(rhs),
+            (Self::Ptr(lhs), Self::Ptr(rhs)) => lhs.matches(rhs),
+            (Self::Reference(lhs), Self::Reference(rhs)) => lhs.matches(rhs),
+            (Self::Slice(lhs), Self::Slice(rhs)) => lhs.matches(rhs),
+            (Self::TraitObject(lhs), Self::TraitObject(rhs)) => lhs.matches(rhs),
+            (Self::Tuple(lhs), Self::Tuple(rhs)) => lhs.matches(rhs),
+            (Self::Verbatim(_), Self::Verbatim(_)) => true,
             _ => false,
         }
     }
@@ -172,7 +172,7 @@ impl MatchesExt for Type {
 
 impl MatchesExt for Expr {
     fn matches(&self, _other: &Self) -> bool {
-        matches!(self, Expr::Infer(_))
+        matches!(self, Self::Infer(_))
     }
 }
 
@@ -191,13 +191,13 @@ impl MatchesExt for BoundLifetimes {
 impl MatchesExt for GenericParam {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (GenericParam::Lifetime(a), GenericParam::Lifetime(b)) => {
+            (Self::Lifetime(a), Self::Lifetime(b)) => {
                 a.lifetime.matches(&b.lifetime)
             }
-            (GenericParam::Type(a), GenericParam::Type(b)) => {
+            (Self::Type(a), Self::Type(b)) => {
                 a.attrs == b.attrs && a.ident.matches(&b.ident) && a.bounds.matches(&b.bounds)
             }
-            (GenericParam::Const(a), GenericParam::Const(b)) => {
+            (Self::Const(a), Self::Const(b)) => {
                 a.attrs == b.attrs
                     && a.ty.matches(&b.ty)
                     && a.default
@@ -213,17 +213,17 @@ impl MatchesExt for GenericParam {
 impl MatchesExt for TypeParamBound {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (TypeParamBound::Trait(a), TypeParamBound::Trait(b)) => {
+            (Self::Trait(a), Self::Trait(b)) => {
                 a.lifetimes.matches(&b.lifetimes)
                     && a.maybe == b.maybe
                     && a.path.matches(&b.path)
                     && a.modifiers == b.modifiers
             }
-            (TypeParamBound::Lifetime(a), TypeParamBound::Lifetime(b)) => a.matches(b),
-            (TypeParamBound::PreciseCapture(a), TypeParamBound::PreciseCapture(b)) => {
+            (Self::Lifetime(a), Self::Lifetime(b)) => a.matches(b),
+            (Self::PreciseCapture(a), Self::PreciseCapture(b)) => {
                 a.params.matches(&b.params)
             }
-            (TypeParamBound::Verbatim(_), TypeParamBound::Verbatim(_)) => true,
+            (Self::Verbatim(_), Self::Verbatim(_)) => true,
             _ => false,
         }
     }
@@ -232,8 +232,8 @@ impl MatchesExt for TypeParamBound {
 impl MatchesExt for CapturedParam {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (CapturedParam::Lifetime(a), CapturedParam::Lifetime(b)) => a.matches(b),
-            (CapturedParam::Ident(a), CapturedParam::Ident(b)) => a.matches(b),
+            (Self::Lifetime(a), Self::Lifetime(b)) => a.matches(b),
+            (Self::Ident(a), Self::Ident(b)) => a.matches(b),
             _ => false,
         }
     }
@@ -243,15 +243,15 @@ impl MatchesExt for GenericArgument {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
             (
-                GenericArgument::Type(Type::Infer(_)),
-                GenericArgument::Type(_) | GenericArgument::Const(_),
+                Self::Type(Type::Infer(_)),
+                Self::Type(_) | Self::Const(_),
             ) => true,
-            (GenericArgument::Lifetime(a), GenericArgument::Lifetime(b)) => a.matches(b),
-            (GenericArgument::Type(a), GenericArgument::Type(b)) => a.matches(b),
-            (GenericArgument::Const(a), GenericArgument::Const(b)) => a.matches(b),
-            (GenericArgument::AssocType(a), GenericArgument::AssocType(b)) => a.matches(b),
-            (GenericArgument::AssocConst(a), GenericArgument::AssocConst(b)) => a.matches(b),
-            (GenericArgument::Constraint(a), GenericArgument::Constraint(b)) => a.matches(b),
+            (Self::Lifetime(a), Self::Lifetime(b)) => a.matches(b),
+            (Self::Type(a), Self::Type(b)) => a.matches(b),
+            (Self::Const(a), Self::Const(b)) => a.matches(b),
+            (Self::AssocType(a), Self::AssocType(b)) => a.matches(b),
+            (Self::AssocConst(a), Self::AssocConst(b)) => a.matches(b),
+            (Self::Constraint(a), Self::Constraint(b)) => a.matches(b),
             _ => false,
         }
     }
@@ -312,13 +312,13 @@ impl MatchesExt for NamedArg {
 impl MatchesExt for ReturnType {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (ReturnType::Type(_, a), ReturnType::Default)
+            (Self::Type(_, a), Self::Default)
                 if matches!(a.as_ref(), Type::Infer(_)) =>
             {
                 true
             }
-            (ReturnType::Default, ReturnType::Default) => true,
-            (ReturnType::Type(_, a), ReturnType::Type(_, b)) => a.matches(b),
+            (Self::Default, Self::Default) => true,
+            (Self::Type(_, a), Self::Type(_, b)) => a.matches(b),
             _ => false,
         }
     }
@@ -337,7 +337,7 @@ impl MatchesExt for crate::syn::Path {
 impl MatchesExt for crate::syn::PathSegmentInner {
     fn matches(&self, other: &Self) -> bool {
         match (self, other) {
-            (crate::syn::PathSegmentInner::Type(a), crate::syn::PathSegmentInner::Type(b)) => {
+            (Self::Type(a), Self::Type(b)) => {
                 a.type_.matches(&b.type_)
                     && a.trait_
                         .as_deref()
@@ -345,8 +345,8 @@ impl MatchesExt for crate::syn::PathSegmentInner {
                         .is_none_or(|(a, b)| a.matches(b))
             }
             (
-                crate::syn::PathSegmentInner::Typical(a),
-                crate::syn::PathSegmentInner::Typical(b),
+                Self::Typical(a),
+                Self::Typical(b),
             ) => a.matches(b),
             _ => false,
         }
@@ -372,12 +372,12 @@ impl<Rhs, T: MatchesExt<Rhs>> MatchesExt<Option<Rhs>> for Option<T> {
 impl MatchesExt<GenericParam> for GenericArgument {
     fn matches(&self, other: &GenericParam) -> bool {
         match (self, other) {
-            (GenericArgument::Lifetime(a), GenericParam::Lifetime(b)) => a.matches(&b.lifetime),
-            (GenericArgument::Type(Type::Path(a)), GenericParam::Type(b)) => {
+            (Self::Lifetime(a), GenericParam::Lifetime(b)) => a.matches(&b.lifetime),
+            (Self::Type(Type::Path(a)), GenericParam::Type(b)) => {
                 a.path.get_ident().is_some_and(|a| a.matches(&b.ident))
             } // yeah we aren't implementing a type solver here...
-            (GenericArgument::Type(Type::Infer(_)), GenericParam::Const(_)) => true,
-            (GenericArgument::Const(_), GenericParam::Const(_)) => true, // yeah, we aren't implementing a type solver here
+            (Self::Type(Type::Infer(_)), GenericParam::Const(_)) => true,
+            (Self::Const(_), GenericParam::Const(_)) => true, // yeah, we aren't implementing a type solver here
             _ => false,
         }
     }

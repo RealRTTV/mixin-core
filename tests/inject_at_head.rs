@@ -197,7 +197,7 @@ fn main() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "aaa")]
 fn inject_without_ordinal() {
     try_apply_mixin(r#"
 #![mixin(dep)]
@@ -276,7 +276,7 @@ fn main() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "aaa")]
 fn inject_at_head_dodge_generic_arg_1() {
     try_apply_mixin(r#"
 #![mixin(dep)]

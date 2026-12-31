@@ -2,6 +2,11 @@
 name = "mixin-core"
 version = "0.1.0"
 edition = "2024"
+description = "Core internal library for Rust spongepowered-style mixins"
+repository = "https://github.com/RealRTTV/mixin-core"
+categories = ["development-tools", "development-tools::build-utils"]
+keywords = ["mixin"]
+license-file = "LICENSE"
 
 [dependencies]
 proc-macro2 = "1.0"
@@ -14,9 +19,9 @@ toml = "1.2.3+spec-1.1.0"
 quote = "1.0"
 derive_more = { version = "2.1", features = ["from"] }
 log = "0.4"
-env_logger = "0.11"
 
 [dev-dependencies]
 base64 = "0.23"
 prettyplease = "0.3"
 rand = "0.10"
+env_logger = "0.11"

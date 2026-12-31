@@ -4,27 +4,27 @@ use syn::Item;
 use crate::syn::AnyItemRef;
 use crate::path_lookup::PathLookup;
 
-pub(crate) struct ApplyCtx<P: PathLookup> {
+pub struct ApplyCtx<P: PathLookup> {
     pub(crate) path_lookup: P,
     pub(crate) path_prefix: crate::syn::Path,
 }
 
 impl<P: PathLookup> ApplyCtx<P> {
     #[must_use]
-    pub(crate) fn new(path_lookup: P, path_prefix: crate::syn::Path) -> Self {
+    pub fn new(path_lookup: P, path_prefix: crate::syn::Path) -> Self {
         Self {
             path_lookup,
             path_prefix,
         }
     }
 
-    #[must_use]
+    
     pub(crate) fn finish(mut self) -> Result<P, P::Error> {
         self.path_lookup.finish()?;
         Ok(self.path_lookup)
     }
 
-    #[must_use]
+    
     pub(crate) fn find_mixin_mod_name(&mut self, path: &crate::syn::Path) -> Result<syn::Ident, P::Error> {
         /// Gives the [`syn::Ident`] corresponding to name it registers for it's path in the Rust namespace, ex: `struct Foo {}` => `"foo"`.
         ///

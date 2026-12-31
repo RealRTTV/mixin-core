@@ -12,7 +12,19 @@ use syn::Stmt;
 use syn::spanned::Spanned;
 use syn::token::Brace;
 
-/// Can cause regressions. Usage in closures is safe.
+/// Can cause regressions.
+/// ## Examples
+/// ```rs
+/// fn print(x: &str) { println!("{x}"); }
+/// fn borrow(x: &str) -> &str { x.strip_prefix("h").unwrap_or(x) }
+/// 
+/// fn example_ok() {
+///     print(borrow(&String::from("hello")));
+/// }
+/// fn example_err() {
+///     print({ borrow(&String::from("hello")) });
+/// }
+/// ```
 pub(crate) fn into_block_expr(expr: &mut Expr) -> &mut ExprBlock {
     if let Expr::Block(block) = expr {
         return block;

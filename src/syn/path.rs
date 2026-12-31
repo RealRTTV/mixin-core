@@ -1,3 +1,6 @@
+#![allow(clippy::used_underscore_binding, clippy::redundant_closure_call, reason = "derive_syn_parse::Parse")]
+
+
 use core::num::NonZero;
 
 use derive_quote_to_tokens::ToTokens;
@@ -14,14 +17,14 @@ use syn::spanned::Spanned;
 use crate::syn::AnyItemMut;
 use crate::err::ItemForPathWithinFileError;
 
-#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+#[derive(Debug, Clone, PartialEq, Eq, Parse, ToTokens)]
 pub struct Path {
     pub leading_colon: Option<syn::Token![::]>,
     #[call(Punctuated::parse_terminated)]
     pub segments: Punctuated<PathSegment, syn::Token![::]>,
 }
 
-#[derive(Debug, Clone, PartialEq, Parse)]
+#[derive(Debug, Clone, PartialEq, Eq, Parse)]
 pub struct PathSegment {
     pub inner: PathSegmentInner,
     pub hashtag_token: Option<Token![#]>,
@@ -32,7 +35,7 @@ pub struct PathSegment {
 
 custom_keyword!(closure);
 
-#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+#[derive(Debug, Clone, PartialEq, Eq, Parse, ToTokens)]
 pub enum PathSegmentInner {
     #[peek(Token![<], name = "<Foo as Bar>")]
     Type(TypePathSegment),
@@ -44,7 +47,7 @@ pub enum PathSegmentInner {
     Async(AsyncPathSegment),
 }
 
-#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+#[derive(Debug, Clone, PartialEq, Eq, Parse, ToTokens)]
 pub struct TypePathSegment {
     pub lt: Token![<],
     pub type_: Box<syn::Type>,
@@ -54,13 +57,13 @@ pub struct TypePathSegment {
     pub gt: Token![>],
 }
 
-#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+#[derive(Debug, Clone, PartialEq, Eq, Parse, ToTokens)]
 pub struct ClosurePathSegment {
     pub hashtag_token: Token![#],
     pub closure: closure,
 }
 
-#[derive(Debug, Clone, PartialEq, Parse, ToTokens)]
+#[derive(Debug, Clone, PartialEq, Eq, Parse, ToTokens)]
 pub struct AsyncPathSegment {
     pub hashtag_token: Token![#],
     pub async_token: Token![async],
@@ -250,11 +253,10 @@ pub fn item_for_path_within_file<'a>(
         };
 
         for item in iter2 {
-            if let Some(matching_item) = item_for_path_within_file0(rest, item)? {
-                if result.replace(matching_item).is_some() {
+            if let Some(matching_item) = item_for_path_within_file0(rest, item)?
+                && result.replace(matching_item).is_some() {
                     return Err(ItemForPathWithinFileError::MultipleFound);
                 }
-            }
         }
 
         Ok(result)
