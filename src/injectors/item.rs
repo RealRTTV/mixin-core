@@ -3,11 +3,14 @@ use core::error::Error;
 use proc_macro2::TokenStream;
 use syn::Attribute;
 use syn::Block;
+use syn::Expr;
+use syn::ExprBlock;
 use syn::Ident;
 use syn::Item;
 use syn::ItemFn;
 use syn::Meta;
 use syn::MetaList;
+use syn::Stmt;
 
 use crate::at::attr::At;
 use crate::ctx::ApplyCtx;
@@ -35,7 +38,7 @@ pub trait InjectorItemTrait {
         Self: Sized;
 
     #[must_use]
-    fn priority(&self) -> i32;
+    fn priority(&self) -> f64;
 
     #[must_use]
     fn at(&self) -> &At;
@@ -45,11 +48,27 @@ pub trait InjectorItemTrait {
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
-    fn inject_at_head(
+    /// Injects before an expression, typically via a: `({ injector(); }, $expr).1` format.
+    ///
+    /// # Returns
+    /// The block created by the injector where it is called.
+    fn inject_before_expr<'e>(
         &self,
-        block: &mut Block,
+        expr: &'e mut Expr,
         mixin_mod_name: &Ident,
-    ) -> Result<(), Self::ApplyError>;
+    ) -> Result<&'e mut ExprBlock, Self::ApplyError>;
+
+    /// Injects after an expression, typically via a: `($expr, { injector(); }).0` format.
+    ///
+    /// # Returns
+    /// The block created by the injector where it is called.
+    fn inject_after_expr<'e>(
+        &self,
+        expr: &'e mut Expr,
+        mixin_mod_name: &Ident,
+    ) -> Result<&'e mut ExprBlock, Self::ApplyError>;
+
+    fn inject_into_stmt(&self, mixin_mod_name: &Ident) -> Result<Stmt, Self::ApplyError>;
 
     fn injector_fn(&self) -> ItemFn;
 }
@@ -111,7 +130,7 @@ impl InjectorItem {
 
 impl InjectorItem {
     #[must_use]
-    pub(crate) fn priority(&self) -> i32 {
+    pub(crate) fn priority(&self) -> f64 {
         match self {
             Self::Inject(x) => x.priority(),
         }
@@ -131,15 +150,41 @@ impl InjectorItem {
         }
     }
 
-    pub(crate) fn inject_at_head(
+    /// Injects before an expression, typically via a: `({ injector(); }, $expr).1` format.
+    ///
+    /// # Returns
+    /// The block created by the injector where it is called.
+    pub(crate) fn inject_before_expr<'e>(
         &self,
-        block: &mut Block,
+        expr: &'e mut Expr,
         mixin_mod_name: &Ident,
-    ) -> Result<(), err::ApplyInjectorError> {
-        let _: () = match self {
-            Self::Inject(x) => x.inject_at_head(block, mixin_mod_name)?,
-        };
-        Ok(())
+    ) -> Result<&'e mut ExprBlock, err::ApplyInjectorError> {
+        Ok(match self {
+            Self::Inject(x) => x.inject_before_expr(expr, mixin_mod_name)?,
+        })
+    }
+
+    /// Injects after an expression, typically via a: `($expr, { injector(); }).0` format.
+    ///
+    /// # Returns
+    /// The block created by the injector where it is called.
+    pub(crate) fn inject_after_expr<'e>(
+        &self,
+        expr: &'e mut Expr,
+        mixin_mod_name: &Ident,
+    ) -> Result<&'e mut ExprBlock, err::ApplyInjectorError> {
+        Ok(match self {
+            Self::Inject(x) => x.inject_after_expr(expr, mixin_mod_name)?,
+        })
+    }
+
+    pub(crate) fn inject_into_stmt<'e>(
+        &self,
+        mixin_mod_name: &Ident,
+    ) -> Result<Stmt, err::ApplyInjectorError> {
+        Ok(match self {
+            Self::Inject(x) => x.inject_into_stmt(mixin_mod_name)?,
+        })
     }
 
     #[must_use]

@@ -44,7 +44,7 @@ impl ParsedMixinFile {
     }
 
     pub fn apply<P: PathLookup>(mut self, path_lookup: P) -> Result<P, err::ApplyMixinFileError> {
-        self.injector_items.sort_by_key(InjectorItem::priority);
+        self.injector_items.sort_by(|a, b| a.priority().total_cmp(&b.priority()));
         let mut ctx = ApplyCtx::new(path_lookup, self.target);
         for injector in self.injector_items {
             injector.inject(&mut ctx)?;

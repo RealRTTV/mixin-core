@@ -1,6 +1,7 @@
 use log::warn;
 use proc_macro2::Span;
 use serde::Deserialize;
+use syn::Block;
 use syn::ExprAsync;
 use syn::ExprClosure;
 use syn::ImplItem;
@@ -10,6 +11,7 @@ use syn::ItemConst;
 use syn::ItemFn;
 use syn::ItemMod;
 use syn::ItemStatic;
+use syn::Stmt;
 use syn::Token;
 use syn::TraitItem;
 use syn::TraitItemFn;
@@ -41,34 +43,38 @@ impl AtHead {
                 .find_mixin_mod_name(&path)
                 .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?;
 
-            let block = match ctx
+            let block: &mut Block = match ctx
                 .path_lookup
                 .item_at_path(&path)
                 .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?
             {
-                AnyItemMut::Item(Item::Fn(ItemFn { block, .. })) => block.as_mut(),
-                AnyItemMut::Item(Item::Const(ItemConst { expr, .. })) => {
-                    &mut into_block_expr(expr).block
-                }
-                AnyItemMut::Item(Item::Static(ItemStatic { expr, .. })) => {
-                    &mut into_block_expr(expr).block
+                AnyItemMut::Item(Item::Fn(ItemFn { block, .. })) => {
+                    let stmt = injector.inject_into_stmt(&mixin_mod_name)?;
+                    block.stmts.insert(0, stmt);
+                    block.as_mut()
                 }
                 AnyItemMut::Trait(TraitItem::Fn(TraitItemFn {
                     default: Some(block),
                     ..
-                })) => block,
-                AnyItemMut::Impl(ImplItem::Fn(ImplItemFn { block, .. })) => block,
-                AnyItemMut::Closure(ExprClosure { body, .. }) => {
-                    &mut into_block_expr(body.as_mut()).block
+                }))
+                | AnyItemMut::Impl(ImplItem::Fn(ImplItemFn { block, .. }))
+                | AnyItemMut::Async(ExprAsync { block, .. }) => {
+                    let stmt = injector.inject_into_stmt(&mixin_mod_name)?;
+                    block.stmts.insert(0, stmt);
+                    block
                 }
-                AnyItemMut::Async(ExprAsync { block, .. }) => block,
+                AnyItemMut::Item(
+                    Item::Const(ItemConst { expr, .. }) | Item::Static(ItemStatic { expr, .. }),
+                )
+                | AnyItemMut::Closure(ExprClosure { body: expr, .. }) => {
+                    &mut injector.inject_before_expr(expr, &mixin_mod_name)?.block
+                }
                 item => {
                     warn!("Attempted to inject in an unknown item: {item:#?}");
                     continue;
                 }
             };
 
-            injector.inject_at_head(block, &mixin_mod_name)?;
             let mixins_module = ItemMod {
                 attrs: vec![parse_quote!(#[allow(dead_code)])],
                 vis: syn::Visibility::Inherited,
@@ -82,9 +88,7 @@ impl AtHead {
                 semi: Some(Token![;](Span::call_site())),
             };
 
-            ctx.path_lookup
-                .insert_item_at_path(path, AnyItem::Item(Item::Mod(mixins_module)))
-                .map_err(|e| ApplyInjectorError::Insert(e.to_string()))?;
+            block.stmts.insert(0, Stmt::Item(Item::Mod(mixins_module)));
         }
         Ok(())
     }

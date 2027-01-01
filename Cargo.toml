@@ -2,7 +2,7 @@
 name = "mixin-core"
 version = "0.1.0"
 edition = "2024"
-description = "Core internal library for Rust spongepowered-style mixins"
+description = "Core library for a HIR pre-processor for SpongePowered-style mixins"
 repository = "https://github.com/RealRTTV/mixin-core"
 categories = ["development-tools", "development-tools::build-utils"]
 keywords = ["mixin"]

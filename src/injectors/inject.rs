@@ -5,12 +5,18 @@ use quote::format_ident;
 use serde::Deserialize;
 use syn::Block;
 use syn::Expr;
+use syn::ExprBlock;
 use syn::Ident;
+use syn::Index;
 use syn::ItemFn;
 use syn::Stmt;
 use syn::Token;
 use syn::Type;
 use syn::parse_quote;
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::token::Brace;
+use syn::token::Paren;
 
 use crate::at::attr::At;
 use crate::err;
@@ -27,8 +33,49 @@ pub struct InjectInjector {
     target_functions: Vec<crate::syn::Path>,
     at: At,
     // failsoft: bool,
-    priority: i32,
+    priority: f64,
     cancellable: bool,
+}
+
+impl InjectInjector {
+    fn generate_block(&self, mixin_mod_name: &Ident) -> ExprBlock {
+        let name = &self.item_fn.sig.ident;
+
+        let ci_name = format_ident!("{mixin_mod_name}_callback_info");
+        let mut expr: Expr = parse_quote!(#mixin_mod_name::#name());
+
+        if self.cancellable {
+            if let syn::ReturnType::Type(_, ty) = &self.item_fn.sig.output
+                && let Type::Path(path) = &**ty
+                && path.qself.is_none()
+                && path
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|seg| seg.ident == "Option" && !seg.arguments.is_empty())
+            {
+                // good path
+            } else {
+                // todo: make sure this wraps **inside** `await = true` and `try = true`
+                warn!(
+                    "Expected an Option for the return type of a cancellable injector, if this is an error due to not actually parsing the underlying type, ignore this."
+                );
+            }
+
+            expr = parse_quote!({
+                if let ::core::option::Option::Some(#ci_name) = #expr { return #ci_name; }
+            });
+        }
+
+        ExprBlock {
+            attrs: vec![],
+            label: None,
+            block: Block {
+                brace_token: Brace(mixin_mod_name.span()),
+                stmts: vec![Stmt::Expr(expr, None)],
+            },
+        }
+    }
 }
 
 impl InjectorItemTrait for InjectInjector {
@@ -55,7 +102,7 @@ impl InjectorItemTrait for InjectInjector {
             // #[serde(default)]
             // failsoft: bool,
             #[serde(default)]
-            priority: i32,
+            priority: f64,
             #[serde(default)]
             cancellable: bool,
         }
@@ -78,7 +125,7 @@ impl InjectorItemTrait for InjectInjector {
         })
     }
 
-    fn priority(&self) -> i32 {
+    fn priority(&self) -> f64 {
         self.priority
     }
 
@@ -92,43 +139,85 @@ impl InjectorItemTrait for InjectInjector {
 
     type ApplyError = ApplyInjectError;
 
-    fn inject_at_head(
+    fn inject_before_expr<'e>(
         &self,
-        block: &mut Block,
+        expr: &'e mut Expr,
         mixin_mod_name: &Ident,
-    ) -> Result<(), Self::ApplyError> {
-        let name = &self.item_fn.sig.ident;
+    ) -> Result<&'e mut ExprBlock, Self::ApplyError> {
+        let block = self.generate_block(mixin_mod_name);
+        let span = expr.span();
 
-        let ci_name = format_ident!("{mixin_mod_name}_callback_info");
-        let mut expr: Expr = parse_quote!(#mixin_mod_name::#name());
+        let original_expr = core::mem::replace(
+            expr,
+            Expr::Field(syn::ExprField {
+                attrs: vec![],
+                base: Box::new(Expr::Tuple(syn::ExprTuple {
+                    attrs: vec![],
+                    paren_token: Paren(span),
+                    elems: Punctuated::new(),
+                })),
+                dot_token: Token![.](span),
+                member: syn::Member::Unnamed(Index { index: 1, span }),
+            }),
+        );
 
-        if self.cancellable {
-            if let syn::ReturnType::Type(_, ty) = &self.item_fn.sig.output
-                && let Type::Path(path) = &**ty
-                && path.qself.is_none()
-                && path
-                    .path
-                    .segments
-                    .last()
-                    .is_some_and(|seg| seg.ident == "Option" && !seg.arguments.is_empty())
-            {
-                // good
-            } else {
-                // todo: make sure this wraps **inside** `await = true` and `try = true`
-                warn!(
-                    "Expected an Option for the return type of a cancellable injector, if this is an error due to not actually parsing the underlying type, ignore this."
-                );
-            }
+        let Expr::Field(expr_field) = expr else {
+            unreachable!("`expr` is an ExprField")
+        };
+        let Expr::Tuple(expr_tuple) = &mut *expr_field.base else {
+            unreachable!("`expr_field.base` is an ExprTuple")
+        };
+        expr_tuple.elems.push(Expr::Block(block));
+        expr_tuple.elems.push(original_expr);
 
-            expr = parse_quote!({
-                if let ::core::option::Option::Some(#ci_name) = #expr { return #ci_name; }
-            });
-        }
+        let Expr::Block(block) = &mut expr_tuple.elems[0] else {
+            unreachable!("`tuple.elems[0]` was just set to a block")
+        };
+        Ok(block)
+    }
 
-        block
-            .stmts
-            .insert(0, Stmt::Expr(expr, Some(Token![;](Span::call_site()))));
-        Ok(())
+    fn inject_after_expr<'e>(
+        &self,
+        expr: &'e mut Expr,
+        mixin_mod_name: &Ident,
+    ) -> Result<&'e mut ExprBlock, Self::ApplyError> {
+        let block = self.generate_block(mixin_mod_name);
+        let span = expr.span();
+
+        let original_expr = core::mem::replace(
+            expr,
+            Expr::Field(syn::ExprField {
+                attrs: vec![],
+                base: Box::new(Expr::Tuple(syn::ExprTuple {
+                    attrs: vec![],
+                    paren_token: Paren(span),
+                    elems: Punctuated::new(),
+                })),
+                dot_token: Token![.](span),
+                member: syn::Member::Unnamed(Index { index: 1, span }),
+            }),
+        );
+
+        let Expr::Field(expr_field) = expr else {
+            unreachable!("`expr` is an ExprField")
+        };
+        let Expr::Tuple(expr_tuple) = &mut *expr_field.base else {
+            unreachable!("`expr_field.base` is an ExprTuple")
+        };
+        expr_tuple.elems.push(original_expr);
+        expr_tuple.elems.push(Expr::Block(block));
+
+        let Expr::Block(block) = &mut expr_tuple.elems[1] else {
+            unreachable!("`tuple.elems[1]` was just set to a block")
+        };
+        Ok(block)
+    }
+
+    fn inject_into_stmt(&self, mixin_mod_name: &Ident) -> Result<Stmt, Self::ApplyError> {
+        Ok(Stmt::Expr(
+            Expr::Block(self.generate_block(mixin_mod_name)),
+            None,
+        ))
     }
 
     fn injector_fn(&self) -> ItemFn {
