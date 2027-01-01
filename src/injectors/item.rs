@@ -2,7 +2,6 @@ use core::error::Error;
 
 use proc_macro2::TokenStream;
 use syn::Attribute;
-use syn::Block;
 use syn::Expr;
 use syn::ExprBlock;
 use syn::Ident;
@@ -44,7 +43,7 @@ pub trait InjectorItemTrait {
     fn at(&self) -> &At;
 
     #[must_use]
-    fn functions(&self) -> &[crate::syn::Path];
+    fn items(&self) -> &[crate::syn::Path];
 
     type ApplyError: Error + Into<ApplyInjectorError>;
 
@@ -56,6 +55,7 @@ pub trait InjectorItemTrait {
         &self,
         expr: &'e mut Expr,
         mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
     ) -> Result<&'e mut ExprBlock, Self::ApplyError>;
 
     /// Injects after an expression, typically via a: `($expr, { injector(); }).0` format.
@@ -66,9 +66,14 @@ pub trait InjectorItemTrait {
         &self,
         expr: &'e mut Expr,
         mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
     ) -> Result<&'e mut ExprBlock, Self::ApplyError>;
 
-    fn inject_into_stmt(&self, mixin_mod_name: &Ident) -> Result<Stmt, Self::ApplyError>;
+    fn inject_into_stmt(
+        &self,
+        mixin_mod_name: &Ident,
+        exit_prefix: TokenStream,
+    ) -> Result<Stmt, Self::ApplyError>;
 
     fn injector_fn(&self) -> ItemFn;
 }
@@ -144,9 +149,9 @@ impl InjectorItem {
     }
 
     #[must_use]
-    pub(crate) fn functions(&self) -> &[crate::syn::Path] {
+    pub(crate) fn items(&self) -> &[crate::syn::Path] {
         match self {
-            Self::Inject(x) => x.functions(),
+            Self::Inject(x) => x.items(),
         }
     }
 
@@ -158,9 +163,10 @@ impl InjectorItem {
         &self,
         expr: &'e mut Expr,
         mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
     ) -> Result<&'e mut ExprBlock, err::ApplyInjectorError> {
         Ok(match self {
-            Self::Inject(x) => x.inject_before_expr(expr, mixin_mod_name)?,
+            Self::Inject(x) => x.inject_before_expr(expr, mixin_mod_name, return_prefix)?,
         })
     }
 
@@ -172,18 +178,20 @@ impl InjectorItem {
         &self,
         expr: &'e mut Expr,
         mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
     ) -> Result<&'e mut ExprBlock, err::ApplyInjectorError> {
         Ok(match self {
-            Self::Inject(x) => x.inject_after_expr(expr, mixin_mod_name)?,
+            Self::Inject(x) => x.inject_after_expr(expr, mixin_mod_name, return_prefix)?,
         })
     }
 
-    pub(crate) fn inject_into_stmt<'e>(
+    pub(crate) fn inject_into_stmt(
         &self,
         mixin_mod_name: &Ident,
+        exit_prefix: TokenStream,
     ) -> Result<Stmt, err::ApplyInjectorError> {
         Ok(match self {
-            Self::Inject(x) => x.inject_into_stmt(mixin_mod_name)?,
+            Self::Inject(x) => x.inject_into_stmt(mixin_mod_name, exit_prefix)?,
         })
     }
 

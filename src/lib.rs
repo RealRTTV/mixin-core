@@ -18,16 +18,14 @@ pub mod syn;
 // todo: how do i wrap something in an Rc or RefCell
 
 // stage 1
-// todo: how call before expr without semantic changes; SOLVED: ({ before(); }, $expr).1 and ($expr, { after(); }).0
-// todo: copy moves over
 // todo: make foreign mod work perfectly by making it use #extern
 // todo: add struct, union & enum fields in paths
 // todo: consider how pub use exports are handled for this crate
 // todo: add fn item to trait (must have a default, have to remain dyn-compatible only if already dyn compatible)
-// todo: inject at HEAD either finds the body block expr to be empty, in which case it inserts a unit expr, or return an expr, then it's an inject_before_expr
 // todo: inject before / after EXPRESSION
 // todo: inject before / after STATEMENT
 // todo: #[unique] renaming
+// todo: rename function to item for injectors
 
 // stage 2
 // todo: await = true for injectors

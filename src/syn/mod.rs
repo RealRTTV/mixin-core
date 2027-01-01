@@ -8,7 +8,10 @@ pub use path::*;
 use syn::Block;
 use syn::Expr;
 use syn::ExprBlock;
+use syn::Label;
+use syn::Lifetime;
 use syn::Stmt;
+use syn::Token;
 use syn::spanned::Spanned;
 use syn::token::Brace;
 
@@ -44,4 +47,13 @@ pub(crate) fn into_block_expr(expr: &mut Expr) -> &mut ExprBlock {
     };
     block.block.stmts.push(Stmt::Expr(old_expr, None));
     block
+}
+
+pub(crate) fn into_block_expr_with_label(
+    expr: &mut Expr,
+    label: Lifetime,
+) -> (&mut ExprBlock, Lifetime) {
+    let block = into_block_expr(expr);
+    let label = block.label.get_or_insert_with(|| Label { colon_token: Token![:](label.span()), name: label }).name.clone();
+    (block, label)
 }

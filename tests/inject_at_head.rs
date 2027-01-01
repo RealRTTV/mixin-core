@@ -7,7 +7,7 @@ fn inject_at_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main", at = "HEAD")]
+#[inject(item = "main", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -23,7 +23,7 @@ fn inject_at_inner_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::inner", at = "HEAD")]
+#[inject(item = "main::inner", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -43,7 +43,7 @@ fn inject_at_obscure_inner_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::inner", at = "HEAD")]
+#[inject(item = "main::inner", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -66,7 +66,7 @@ fn inject_at_ordinal_1_inner_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::inner#1", at = "HEAD")]
+#[inject(item = "main::inner#1", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -93,7 +93,7 @@ fn inject_at_ordinal_2_inner_function_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::inner#2", at = "HEAD")]
+#[inject(item = "main::inner#2", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -120,7 +120,7 @@ fn inject_at_static_method_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Foo::bar", at = "HEAD")]
+#[inject(item = "Foo::bar", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -144,7 +144,7 @@ fn inject_at_static_method_with_type_bounds_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Foo<_>::bar", at = "HEAD")]
+#[inject(item = "Foo<_>::bar", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -174,7 +174,7 @@ fn inject_trait_bound_at_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "<Foo<_> as Debug>::fmt", at = "HEAD")]
+#[inject(item = "<Foo<_> as Debug>::fmt", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -197,12 +197,12 @@ fn main() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "Found multiple items matching the path, please use foo::bar#1 to indicate ordinals (1-indexed)")]
 fn inject_without_ordinal() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::inner", at = "HEAD")]
+#[inject(item = "main::inner", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -227,7 +227,7 @@ fn inject_at_two_inner_functions_head() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = ["main::inner#1", "main::inner#2"], at = "HEAD")]
+#[inject(item = ["main::inner#1", "main::inner#2"], at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -256,7 +256,7 @@ fn inject_at_head_trait_default() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Trait::foo", at = "HEAD")]
+#[inject(item = "Trait::foo", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -276,12 +276,12 @@ fn main() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "cannot call non-const function `std::io::_print` in constant functions")]
 fn inject_at_head_dodge_generic_arg_1() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Foo<_>::bar#1", at = "HEAD")]
+#[inject(item = "Foo<_>::bar#1", at = "HEAD")]
 const fn at_head() {
     println!("Injected!!!");
 }
@@ -305,7 +305,7 @@ fn inject_at_head_dodge_generic_arg_2() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Foo<_>::bar#2", at = "HEAD")]
+#[inject(item = "Foo<_>::bar#2", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -329,7 +329,7 @@ fn inject_at_head_dodge_existing_mixin_fn() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main", at = "HEAD")]
+#[inject(item = "main", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -347,7 +347,7 @@ fn inject_at_head_dodge_existing_mixin_local() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main", at = "HEAD")]
+#[inject(item = "main", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -365,7 +365,7 @@ fn inject_at_head_of_closure() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::#closure#1", at = "HEAD")]
+#[inject(item = "main::#closure#1", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -382,7 +382,7 @@ fn inject_at_head_of_async() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "main::#async#1", at = "HEAD")]
+#[inject(item = "main::#async#1", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
@@ -417,7 +417,7 @@ fn simple_cancellable() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "get_random_number", at = "HEAD", cancellable = true)]
+#[inject(item = "get_random_number", at = "HEAD", cancellable = true)]
 fn override_with_four() -> Option<i32> {
     Some(4)
 }
@@ -435,16 +435,16 @@ fn main() {
 }
 
 #[test]
-fn change_constant_to_work() {
+fn change_generic_constant_to_work() {
     try_apply_mixin(r#"
 #![mixin(dep)]
 
-#[inject(function = "Foo<_>::bar#2", at = "HEAD")]
+#[inject(item = "Foo<_>::bar#2", at = "HEAD")]
 fn at_head() {
     println!("Injected!!!");
 }
 
-#[inject(function = "Foo<_>::bar#1", at = "HEAD", cancellable = true)]
+#[inject(item = "Foo<_>::bar#1", at = "HEAD", cancellable = true)]
 const fn change_to_three() -> Option<usize> {
     Some(3)
 }
@@ -461,4 +461,22 @@ fn main() {
     Foo::<3>::bar();
 }
 "#, "Injected!!!\nHello, world!\n");
+}
+
+#[test]
+fn change_constant() {
+    try_apply_mixin(r#"
+#![mixin(dep)]
+
+#[inject(item = "RANDOM_NUMBER", at = "HEAD", cancellable = true)]
+const fn change_random_number() -> Option<u32> {
+    Some(4)
+}
+"#, r#"
+const RANDOM_NUMBER: u32 = 5;
+
+fn main() {
+    println!("{RANDOM_NUMBER}");
+}
+"#, "4\n");
 }

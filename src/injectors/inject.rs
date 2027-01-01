@@ -30,7 +30,7 @@ use crate::serde::from_tokens;
 pub struct InjectInjector {
     item_fn: syn::ItemFn,
 
-    target_functions: Vec<crate::syn::Path>,
+    target_items: Vec<crate::syn::Path>,
     at: At,
     // failsoft: bool,
     priority: f64,
@@ -38,7 +38,7 @@ pub struct InjectInjector {
 }
 
 impl InjectInjector {
-    fn generate_block(&self, mixin_mod_name: &Ident) -> ExprBlock {
+    fn generate_block(&self, mixin_mod_name: &Ident, return_prefix: TokenStream) -> ExprBlock {
         let name = &self.item_fn.sig.ident;
 
         let ci_name = format_ident!("{mixin_mod_name}_callback_info");
@@ -63,7 +63,7 @@ impl InjectInjector {
             }
 
             expr = parse_quote!({
-                if let ::core::option::Option::Some(#ci_name) = #expr { return #ci_name; }
+                if let ::core::option::Option::Some(#ci_name) = #expr { #return_prefix #ci_name; }
             });
         }
 
@@ -94,10 +94,10 @@ impl InjectorItemTrait for InjectInjector {
         #[serde(deny_unknown_fields)]
         struct InjectAttribute {
             #[serde(
-                rename = "function",
+                rename = "item",
                 deserialize_with = "crate::serde::deserialize_one_or_more_syn"
             )]
-            target_functions: Vec<crate::syn::Path>,
+            target_items: Vec<crate::syn::Path>,
             at: At,
             // #[serde(default)]
             // failsoft: bool,
@@ -108,7 +108,7 @@ impl InjectorItemTrait for InjectInjector {
         }
 
         let InjectAttribute {
-            target_functions,
+            target_items,
             at,
             /*failsoft, */
             priority,
@@ -117,7 +117,7 @@ impl InjectorItemTrait for InjectInjector {
 
         Ok(Self {
             item_fn,
-            target_functions,
+            target_items,
             at,
             // failsoft,
             priority,
@@ -133,8 +133,8 @@ impl InjectorItemTrait for InjectInjector {
         &self.at
     }
 
-    fn functions(&self) -> &[crate::syn::Path] {
-        &self.target_functions
+    fn items(&self) -> &[crate::syn::Path] {
+        &self.target_items
     }
 
     type ApplyError = ApplyInjectError;
@@ -143,8 +143,9 @@ impl InjectorItemTrait for InjectInjector {
         &self,
         expr: &'e mut Expr,
         mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
     ) -> Result<&'e mut ExprBlock, Self::ApplyError> {
-        let block = self.generate_block(mixin_mod_name);
+        let block = self.generate_block(mixin_mod_name, return_prefix);
         let span = expr.span();
 
         let original_expr = core::mem::replace(
@@ -180,8 +181,9 @@ impl InjectorItemTrait for InjectInjector {
         &self,
         expr: &'e mut Expr,
         mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
     ) -> Result<&'e mut ExprBlock, Self::ApplyError> {
-        let block = self.generate_block(mixin_mod_name);
+        let block = self.generate_block(mixin_mod_name, return_prefix);
         let span = expr.span();
 
         let original_expr = core::mem::replace(
@@ -213,9 +215,9 @@ impl InjectorItemTrait for InjectInjector {
         Ok(block)
     }
 
-    fn inject_into_stmt(&self, mixin_mod_name: &Ident) -> Result<Stmt, Self::ApplyError> {
+    fn inject_into_stmt(&self, mixin_mod_name: &Ident, exit_prefix: TokenStream) -> Result<Stmt, Self::ApplyError> {
         Ok(Stmt::Expr(
-            Expr::Block(self.generate_block(mixin_mod_name)),
+            Expr::Block(self.generate_block(mixin_mod_name, exit_prefix)),
             None,
         ))
     }
