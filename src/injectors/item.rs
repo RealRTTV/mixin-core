@@ -72,7 +72,7 @@ pub trait InjectorItemTrait {
     fn inject_into_stmt(
         &self,
         mixin_mod_name: &Ident,
-        exit_prefix: TokenStream,
+        return_prefix: TokenStream,
     ) -> Result<Stmt, Self::ApplyError>;
 
     fn injector_fn(&self) -> ItemFn;
@@ -81,14 +81,11 @@ pub trait InjectorItemTrait {
 impl InjectorItem {
     pub(crate) fn parse_from_item(item: syn::Item) -> Result<Self, err::ParseInjectorError> {
         Ok(match item {
-            Item::Fn(item_fn) => {
-                if item_fn.attrs.iter().any(Self::is_injector_attr) {
+            Item::Fn(item_fn)
+                if item_fn.attrs.iter().any(Self::is_injector_attr) => {
                     Self::parse_from_fn(item_fn)?
-                } else {
-                    todo!()
                 }
-            }
-            _ => todo!(),
+            _ => return Err(err::ParseInjectorError::UnknownInjector),
         })
     }
 
@@ -188,10 +185,10 @@ impl InjectorItem {
     pub(crate) fn inject_into_stmt(
         &self,
         mixin_mod_name: &Ident,
-        exit_prefix: TokenStream,
+        return_prefix: TokenStream,
     ) -> Result<Stmt, err::ApplyInjectorError> {
         Ok(match self {
-            Self::Inject(x) => x.inject_into_stmt(mixin_mod_name, exit_prefix)?,
+            Self::Inject(x) => x.inject_into_stmt(mixin_mod_name, return_prefix)?,
         })
     }
 

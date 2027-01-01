@@ -1,5 +1,6 @@
 use log::warn;
 use proc_macro2::Span;
+use proc_macro2::TokenStream;
 use quote::format_ident;
 use quote::quote;
 use serde::Deserialize;
@@ -27,6 +28,7 @@ use crate::injectors::item::InjectorItem;
 use crate::path_lookup::PathLookup;
 use crate::syn::AnyItemMut;
 use crate::syn::PathExt;
+use crate::syn::into_block_expr;
 use crate::syn::into_block_expr_with_label;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -45,43 +47,43 @@ impl AtHead {
                 .find_mixin_mod_name(&path)
                 .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?;
 
-            let block: &mut Block = match ctx
+            let (block, return_prefix): (&mut Block, TokenStream) = match ctx
                 .path_lookup
                 .item_at_path(&path)
                 .map_err(|e| ApplyInjectorError::Lookup(e.to_string()))?
             {
-                AnyItemMut::Item(Item::Fn(ItemFn { block, .. })) => {
-                    let stmt = injector.inject_into_stmt(&mixin_mod_name, quote! { return })?;
-                    block.stmts.insert(0, stmt);
-                    block.as_mut()
-                }
+                AnyItemMut::Item(Item::Fn(ItemFn { block, .. })) => (block, quote! { return }),
                 AnyItemMut::Trait(TraitItem::Fn(TraitItemFn {
                     default: Some(block),
                     ..
                 }))
                 | AnyItemMut::Impl(ImplItem::Fn(ImplItemFn { block, .. }))
-                | AnyItemMut::Async(ExprAsync { block, .. }) => {
-                    let stmt = injector.inject_into_stmt(&mixin_mod_name, quote! { return })?;
-                    block.stmts.insert(0, stmt);
-                    block
-                }
+                | AnyItemMut::Async(ExprAsync { block, .. }) => (block, quote! { return }),
                 AnyItemMut::Item(
                     Item::Const(ItemConst { expr, .. }) | Item::Static(ItemStatic { expr, .. }),
                 ) => {
                     let label = format_ident!("{mixin_mod_name}_label");
-                    let (block, label) = into_block_expr_with_label(expr, Lifetime { apostrophe: label.span(), ident: label });
-                    let stmt = injector.inject_into_stmt(&mixin_mod_name, quote! { break #label })?;
-                    block.block.stmts.insert(0, stmt);
-                    &mut block.block
+                    let (block, label) = into_block_expr_with_label(
+                        expr,
+                        Lifetime {
+                            apostrophe: label.span(),
+                            ident: label,
+                        },
+                    );
+                    (&mut block.block, quote! { break #label })
                 }
-                AnyItemMut::Closure(ExprClosure { body, .. }) => {
-                    &mut injector.inject_before_expr(body, &mixin_mod_name, quote! { return })?.block
+                AnyItemMut::Closure(ExprClosure { body: expr, .. }) => {
+                    let block = into_block_expr(expr);
+                    (&mut block.block, quote! { return })
                 }
                 item => {
                     warn!("Attempted to inject in an unknown item: {item:#?}");
                     continue;
                 }
             };
+
+            let stmt = injector.inject_into_stmt(&mixin_mod_name, return_prefix)?;
+            block.stmts.insert(0, stmt);
 
             let mixins_module = ItemMod {
                 attrs: vec![parse_quote!(#[allow(dead_code)])],

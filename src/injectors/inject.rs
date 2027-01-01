@@ -215,9 +215,13 @@ impl InjectorItemTrait for InjectInjector {
         Ok(block)
     }
 
-    fn inject_into_stmt(&self, mixin_mod_name: &Ident, exit_prefix: TokenStream) -> Result<Stmt, Self::ApplyError> {
+    fn inject_into_stmt(
+        &self,
+        mixin_mod_name: &Ident,
+        return_prefix: TokenStream,
+    ) -> Result<Stmt, Self::ApplyError> {
         Ok(Stmt::Expr(
-            Expr::Block(self.generate_block(mixin_mod_name, exit_prefix)),
+            Expr::Block(self.generate_block(mixin_mod_name, return_prefix)),
             None,
         ))
     }

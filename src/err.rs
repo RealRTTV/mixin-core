@@ -40,6 +40,8 @@ pub enum ParseInjectorError {
     NotAList,
     #[error(transparent)]
     Inject(#[from] ParseInjectError),
+    #[error("Unknown injector, expected a function with one of #[inject], #[modify_expr], etc")]
+    UnknownInjector,
 }
 
 #[derive(Debug, Error)]

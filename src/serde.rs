@@ -1,8 +1,10 @@
 use core::marker::PhantomData;
 
 use proc_macro2::TokenStream;
+use serde::Deserialize;
 use serde::Deserializer;
 use serde::de::DeserializeOwned;
+use serde::de::Error;
 use serde::de::Visitor;
 
 pub fn from_tokens<T: DeserializeOwned>(
@@ -49,4 +51,10 @@ pub fn deserialize_one_or_more_syn<'de, D: Deserializer<'de>, T: syn::parse::Par
     }
 
     deserializer.deserialize_any(OneOrMoreVisitor::<T>(PhantomData))
+}
+
+pub fn deserialize_one_syn<'de, D: Deserializer<'de>, T: syn::parse::Parse>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    syn::parse_str::<T>(&String::deserialize(deserializer)?).map_err(Error::custom)
 }

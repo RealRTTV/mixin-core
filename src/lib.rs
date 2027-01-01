@@ -1,5 +1,6 @@
 pub(crate) mod at {
     pub mod attr;
+    pub mod before_stmt;
     pub mod head;
 }
 pub mod file;
@@ -13,11 +14,13 @@ pub mod path_lookup;
 pub(crate) mod serde;
 pub mod syn;
 
+
 // unsolved
 // todo: how do i make a function async that isn't async
 // todo: how do i wrap something in an Rc or RefCell
 
 // stage 1
+// todo: change #closure#1 to {closure#1}
 // todo: make foreign mod work perfectly by making it use #extern
 // todo: add struct, union & enum fields in paths
 // todo: consider how pub use exports are handled for this crate
@@ -25,7 +28,6 @@ pub mod syn;
 // todo: inject before / after EXPRESSION
 // todo: inject before / after STATEMENT
 // todo: #[unique] renaming
-// todo: rename function to item for injectors
 
 // stage 2
 // todo: await = true for injectors

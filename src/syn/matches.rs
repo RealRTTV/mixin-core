@@ -11,12 +11,15 @@ use syn::GenericArgument;
 use syn::GenericParam;
 use syn::Ident;
 use syn::Lifetime;
+use syn::LocalInit;
+use syn::Macro;
 use syn::NamedArg;
 use syn::Path;
 use syn::PathArguments;
 use syn::PathSegment;
 use syn::QSelf;
 use syn::ReturnType;
+use syn::Stmt;
 use syn::Type;
 use syn::TypeArray;
 use syn::TypeFnPtr;
@@ -172,6 +175,7 @@ impl MatchesExt for Type {
 
 impl MatchesExt for Expr {
     fn matches(&self, _other: &Self) -> bool {
+        // todo: make better lol
         matches!(self, Self::Infer(_))
     }
 }
@@ -372,6 +376,51 @@ impl MatchesExt<GenericParam> for GenericArgument {
 impl MatchesExt for NonZero<usize> {
     fn matches(&self, other: &Self) -> bool {
         self == other
+    }
+}
+
+impl MatchesExt for Stmt {
+    fn matches(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Local(a), Self::Local(b)) =>
+            /* a.pat.matches(&b.pat) &&  */
+            {
+                a.init.matches(&b.init)
+            }
+            (Self::Item(_a), Self::Item(_b)) => todo!(),
+            (Self::Expr(a_expr, a_semi), Self::Expr(b_expr, b_semi)) => {
+                a_expr.matches(b_expr) && a_semi == b_semi
+            }
+            (Self::Macro(a), Self::Macro(b)) => {
+                a.semi_token.is_none_or(|_| b.semi_token.is_some()) && a.mac.matches(&b.mac)
+            }
+            _ => false,
+        }
+    }
+}
+
+impl MatchesExt for Macro {
+    fn matches(&self, other: &Self) -> bool {
+        dbg!(self.path.matches(&other.path)) && dbg!(self.delimiter == other.delimiter) && {
+            dbg!(self.tokens.to_string() == "...") || dbg!(self.tokens.to_string() == other.tokens.to_string())
+        }
+    }
+}
+
+impl MatchesExt for LocalInit {
+    fn matches(&self, other: &Self) -> bool {
+        self.expr.matches(&other.expr)
+            && self
+                .diverge
+                .as_ref()
+                .map(|(_, a)| a.as_ref())
+                .matches(&other.diverge.as_ref().map(|(_, a)| a.as_ref()))
+    }
+}
+
+impl<'a, Rhs, T: MatchesExt<Rhs>> MatchesExt<&'a Rhs> for &'a T {
+    fn matches(&self, other: &&'a Rhs) -> bool {
+        <T as MatchesExt<Rhs>>::matches(*self, *other)
     }
 }
 
